@@ -13,6 +13,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "argon2": "0.45.3",
     "mongoose": "9.13.6",
     "next": "16.5.3",
     "react": "19.3.1",

@@ -1,4 +1,4 @@
-import { DialogTrigger } from "./dialog-trigger";
+import Link from "next/link";
 
 export function Lotus({ className }: { className: string }) {
   return (
@@ -12,9 +12,9 @@ export function Lotus({ className }: { className: string }) {
   );
 }
 
-export function Brand() {
+export function Brand({ href = "#top" }: { href?: string }) {
   return (
-    <a href="#top" className="brand inline-flex min-h-11 items-center gap-2 font-serif text-[clamp(1rem,6vw,1.45rem)]/none font-bold tracking-[-0.04em] sm:text-[1.75rem]">
+    <a href={href} className="brand inline-flex min-h-11 items-center gap-2 font-serif text-[clamp(1rem,6vw,1.45rem)]/none font-bold tracking-[-0.04em] sm:text-[1.75rem]">
       <Lotus className="w-7 shrink-0 text-berry min-[360px]:w-8 sm:w-10" />
       <span className="text-balance">The Wedding Hub</span>
     </a>
@@ -32,12 +32,12 @@ export function Arrow({ className = "" }: { className?: string }) {
 
 export function StartPlanning({ compact = false }: { compact?: boolean }) {
   return (
-    <DialogTrigger
-      dialogId="account-notice"
+    <Link
+      href="/signup"
       className={`primary-action ${compact ? "hidden min-h-11 px-5 text-sm lg:inline-flex" : ""}`}
     >
       Start planning
       {!compact && <Arrow />}
-    </DialogTrigger>
+    </Link>
   );
 }

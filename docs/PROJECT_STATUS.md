@@ -2,9 +2,9 @@
 
 Last updated 2026-12-23 · Branch `dev` · Phase 1 — Foundation
 
-Feature 02 is in progress. The desktop and mobile authentication designs
-are approved. Step 2.5 covers input validation and database access.
-Next, verify the development Atlas connection and implement sign-up.
+Feature 02 is in progress. The desktop and mobile designs are approved.
+Step 2.6 adds sign-up and an initial session. Step 2.7 is sign-in, sign-out
+and showing account state across the app.
 
 ## Feature tracker
 
@@ -12,7 +12,7 @@ Next, verify the development Atlas connection and implement sign-up.
 | --- | --- | --- | --- |
 | 00 | Project scaffold | Complete | Next.js App Router, TypeScript, Tailwind CSS and npm scripts (`7836b0a`) |
 | 01 | Public homepage | Complete | Responsive homepage at `/` with interactive samples (`af59f5a`) |
-| 02 | Authentication | In progress | Designs approved, input schemas and database foundation added |
+| 02 | Authentication | In progress | Sign-up and initial session complete. Sign-in, sign-out and recovery pending |
 | 03 | Wedding creation | Planned | Set up a wedding and its details |
 | 04 | Wedding dashboard | Planned | Show the signed-in team's wedding data |
 | 05 | Wedding members | Planned | Invite the planning team and manage roles |
@@ -31,8 +31,12 @@ livestreams, galleries and production readiness.
   and a footer.
 - Visitors can add a sample event, check off tasks, preview a wedding website
   and submit or edit a household RSVP. Reloading resets the samples.
-- **Start planning** and **Sign in** still open an availability notice.
-  The account screens and API routes have not been built.
+- **Start planning** opens `/signup`. The form submits to `POST /api/auth/signup`.
+  The app hashes the password with Argon2id and creates an account and a
+  seven-day session together. Reloading `/signup` checks the session cookie
+  and shows the next step. Wedding setup is planned for Feature 03.
+- **Sign in** opens an availability notice. Use a private browser window
+  to test registration until sign-out is available.
 - Shared Zod schemas cover sign-up, login and password recovery. New passwords
   allow 15–128 Unicode characters including spaces. Email comparisons ignore
   surrounding whitespace and case while preserving the original spelling.
@@ -49,11 +53,19 @@ livestreams, galleries and production readiness.
   One integration test on a temporary MongoDB server verified the database
   ping, connection reuse, unique emails and tokens, expiry indexes and
   protection of stored hashes. The homepage returned HTTP 200 without a database.
-- Live Atlas access is pending. Follow the [database setup steps](../README.md#connect-a-development-database)
-  and run `npm.cmd run db:check` with a private development URI.
-- Step 2.6 will connect **Start planning** to sign-up, hash passwords, enforce
-  unique email addresses, and start a server-side session. Sign-in, sign-out,
-  rate limits and password recovery must be covered before releasing authentication.
+- The development Atlas connection passed a read-only ping and permission check.
+  Restrict the app user to the development database before release.
+  Follow the [setup steps](../README.md#connect-a-development-database) for
+  `MONGODB_URI` and `AUTH_SECRET`. Keep both values private.
+- Step 2.6 passed lint, type checking, production build, 12 unit tests and
+  4 integration tests. A temporary MongoDB replica set verified concurrent
+  registration, session expiry, transaction rollback and rate limits.
+  Chrome checks covered desktop and mobile sign-up, validation, keyboard
+  focus, duplicate email feedback and reloading with a session. All test
+  accounts were confined to the temporary database.
+- Step 2.7 should replace the sign-in notice, implement login and logout,
+  and make the navigation reflect the current session. Password recovery
+  follows in Step 2.8. Authentication is still under development.
 - Follow the [PRD](PRD.md), [system design](SYSTEM_DESIGN.md),
   [database design](DATABASE_DESIGN.md) and [API contracts](API_DESIGN.md).
   These approved documents use the earlier project name **Make My Marriage**.

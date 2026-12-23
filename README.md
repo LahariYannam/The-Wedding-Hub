@@ -2,7 +2,8 @@
 
 A shared wedding plan for couples, families and friends. The public homepage
 at `/` includes a sample dashboard, household invitation and wedding website.
-The demos reset on reload. Authentication is in progress. See
+The demos reset on reload. **Start planning** opens `/signup`. Accounts
+created there persist in the configured database. See
 [project status](docs/PROJECT_STATUS.md) for the latest milestone.
 
 ## Run locally
@@ -25,21 +26,49 @@ place of `npm.cmd`.
 
 1. In your [Atlas project](https://www.mongodb.com/docs/atlas/driver-connection/),
    allow your current IP and give a database user read/write access to
-   `the-wedding-hub-dev` only. Use a separate database for production.
+   your development database only (for example, `the-wedding-hub-dev`).
+   Use a separate database for production.
 2. If the project root has no `.env.local`, copy [.env.example](.env.example)
    to `.env.local`. Git ignores `.env.local`. Keep real credentials out of
    `.env.example`, browser code and chat.
 3. Choose **Connect → Drivers** in Atlas. Paste the connection string after
    `MONGODB_URI=` in `.env.local`. Supply the database user's credentials,
-   percent-encode special characters in them, and put `the-wedding-hub-dev`
+   percent-encode special characters in them, and put your database name
    between the host's slash and the question mark.
 4. Run `npm.cmd run db:check` to connect and ping the database. The command
    closes its connection without creating accounts or collections. Restart
    the dev server after changing the URI.
+5. For sign-up, set `AUTH_SECRET` in `.env.local` to a private, random
+   32-byte hex key. Generate a key once per environment, only if missing,
+   using the command below. Keep the same key across server instances.
+   Replacing it invalidates existing sessions. Restart the dev server after setup.
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
 
 The app uses [one shared Mongoose connection](src/server/db/mongodb.ts) per
 server process. The [authentication models](src/modules/auth/models.ts) define
-users, sessions and password reset tokens. The routes and forms are pending.
+users, sessions and password reset tokens. Sign-up requires a replica set
+such as Atlas because the account and session are saved in one transaction.
+
+## Try sign-up
+
+1. Open [the sign-up page](http://localhost:3000/signup) from **Start planning**.
+   Submitting creates a real development account. Use an email you control and
+   a unique test password of 15–128 characters. No verification email is sent.
+2. Refresh the confirmation page to verify the session. The cookie expires
+   after seven days. Sign-in and sign-out are still in development, so use
+   a private window for testing and close it when finished.
+3. In a separate session, try the same address in a different case. The page
+   should flag the email and preserve the other fields.
+
+`POST /api/auth/signup` accepts same-origin JSON. It stores an Argon2id
+password hash and an HMAC-SHA-256 session digest. The raw session token
+stays in an HttpOnly cookie with SameSite=Lax and Secure in production.
+After validation, shared fixed windows in `rate_limits` allow 60 attempts
+per minute overall and 5 per normalized email per 15 minutes. The counters
+use keyed digests for email addresses and expire automatically.
 
 ## Edit the homepage
 
@@ -58,8 +87,8 @@ npm.cmd test
 npm.cmd run build
 ```
 
-Run `npm.cmd run test:db` separately to check connection reuse, account
-uniqueness and token indexes against a disposable MongoDB server on
+Run `npm.cmd run test:db` separately to check connection reuse, concurrent
+sign-up, rollback, session expiry, indexes and rate limiting on a disposable replica set on
 `127.0.0.1`. This test ignores your Atlas URI. Its first run downloads a
 MongoDB binary (about 900 MB on Windows), which can take several minutes.
 Subsequent runs use the cache.

@@ -31,7 +31,7 @@ userSchema.pre("validate", function () {
   if (this.email) this.emailNormalized = normalizeEmail(this.email);
 });
 
-// Sessions and password resets store only a hex-encoded SHA-256 token digest.
+// Sessions and password resets store only a hex-encoded HMAC-SHA-256 digest.
 const tokenFields = {
   userId: { type: Schema.Types.ObjectId, required: true, index: true, ref: "User" },
   tokenHash: { type: String, required: true, unique: true, select: false, match: /^[a-f0-9]{64}$/ },
