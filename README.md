@@ -2,14 +2,15 @@
 
 A shared wedding plan for couples, families and friends. The public homepage
 at `/` includes a sample dashboard, household invitation and wedding website.
-The demos reset on reload. Sign-up and sign-in are coming soon.
+The demos reset on reload. Authentication is in progress. See
+[project status](docs/PROJECT_STATUS.md) for the latest milestone.
 
 ## Run locally
 
 For a fresh setup, use Node.js 22.18 or later in the 22.x line and npm.
 Two ESLint dependencies warn on 22.16, although the checks pass on that version.
-Open a terminal at the repository root. No environment variables or database
-are needed.
+Open a terminal at the repository root. The homepage, unit tests and build
+work without a database or credentials.
 
 ```powershell
 npm.cmd ci
@@ -19,6 +20,26 @@ npm.cmd run dev
 Open [localhost:3000](http://localhost:3000) or the local address printed by
 Next.js. Press Ctrl+C to stop the server. On macOS or Linux, use `npm` in
 place of `npm.cmd`.
+
+## Connect a development database
+
+1. In your [Atlas project](https://www.mongodb.com/docs/atlas/driver-connection/),
+   allow your current IP and give a database user read/write access to
+   `the-wedding-hub-dev` only. Use a separate database for production.
+2. If the project root has no `.env.local`, copy [.env.example](.env.example)
+   to `.env.local`. Git ignores `.env.local`. Keep real credentials out of
+   `.env.example`, browser code and chat.
+3. Choose **Connect → Drivers** in Atlas. Paste the connection string after
+   `MONGODB_URI=` in `.env.local`. Supply the database user's credentials,
+   percent-encode special characters in them, and put `the-wedding-hub-dev`
+   between the host's slash and the question mark.
+4. Run `npm.cmd run db:check` to connect and ping the database. The command
+   closes its connection without creating accounts or collections. Restart
+   the dev server after changing the URI.
+
+The app uses [one shared Mongoose connection](src/server/db/mongodb.ts) per
+server process. The [authentication models](src/modules/auth/models.ts) define
+users, sessions and password reset tokens. The routes and forms are pending.
 
 ## Edit the homepage
 
@@ -33,8 +54,15 @@ place of `npm.cmd`.
 ```powershell
 npm.cmd run lint
 npm.cmd run typecheck
+npm.cmd test
 npm.cmd run build
 ```
+
+Run `npm.cmd run test:db` separately to check connection reuse, account
+uniqueness and token indexes against a disposable MongoDB server on
+`127.0.0.1`. This test ignores your Atlas URI. Its first run downloads a
+MongoDB binary (about 900 MB on Windows), which can take several minutes.
+Subsequent runs use the cache.
 
 Check the homepage at desktop and phone widths. At 320px wide, increase the
 browser's default font size to 24px and 32px. Sign in and the menu button
