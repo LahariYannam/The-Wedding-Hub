@@ -1,64 +1,108 @@
-import { getImageProps } from "next/image";
-import landscape from "./lake.png";
-import portrait from "./lake-portrait.png";
+import Image from "next/image";
+import lakeside from "@/modules/homepage/lakeside-wedding.png";
+import { Arrow, Brand, StartPlanning } from "@/modules/homepage/brand";
+import { SampleWedding } from "@/modules/homepage/previews";
+import { DashboardPreview } from "@/modules/homepage/dashboard";
+import { DialogTrigger } from "@/modules/homepage/dialog-trigger";
+import { MobileMenu } from "@/modules/homepage/mobile-menu";
+import { PlanningSteps, Features } from "@/modules/homepage/planning";
+import { GuestExperience } from "@/modules/homepage/guest-experience";
+import { QuestionsAndStart } from "@/modules/homepage/questions";
 
-function LakeView() {
-  const options = { alt: "", sizes: "100vw", loading: "eager" } as const;
-  const { props: wide } = getImageProps({ ...options, src: landscape });
-  const { props: tall } = getImageProps({ ...options, src: portrait });
-
+function SectionLinks() {
   return (
-    <picture className="absolute inset-0 -z-10">
-      <source media="(orientation: portrait)" srcSet={tall.srcSet} sizes="100vw" />
-      <img {...wide} alt="" className="h-full w-full" />
-    </picture>
+    <>
+      <a href="#how-it-works">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#guests">Guest experience</a>
+      <a href="#faqs">FAQs</a>
+    </>
   );
 }
 
-function Lotus() {
+function Header() {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 120 72"
-      className="mx-auto w-[clamp(4.5rem,8vw,7rem)] text-berry"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinejoin="round"
-    >
-      <path d="M60 55C44 41 46 25 60 10C74 25 76 41 60 55Z" />
-      <path d="M60 55C38 53 29 40 28 21C38 23 45 27 49 34M60 55C82 53 91 40 92 21C82 23 75 27 71 34" />
-      <path d="M60 55C42 65 25 58 14 39Q25 37 34 41M60 55C78 65 95 58 106 39Q95 37 86 41" />
-      <path d="M43 62Q60 70 77 62" strokeLinecap="round" />
-      <g fill="currentColor" stroke="none">
-        <circle cx="60" cy="4" r="2" />
-        <circle cx="42" cy="16" r="1.8" />
-        <circle cx="78" cy="16" r="1.8" />
-        <path d="M60 29Q53 40 60 49Q67 40 60 29Z" />
-      </g>
-    </svg>
+    <header className="sticky top-0 z-30 border-b border-rule/80 bg-ivory/95 backdrop-blur-md">
+      <div className="page-width flex h-17 items-center justify-between gap-2 lg:h-20">
+        <Brand />
+        <nav aria-label="Primary" className="nav-links hidden lg:flex">
+          <SectionLinks />
+        </nav>
+        <div className="flex shrink-0 items-center gap-1 lg:gap-7">
+          <DialogTrigger dialogId="account-notice" className="min-h-11 whitespace-nowrap px-1 text-sm font-medium hover:text-berry lg:text-[15px]">
+            Sign in
+          </DialogTrigger>
+          <StartPlanning compact />
+          <MobileMenu>
+            <nav aria-label="Mobile" className="nav-links flex flex-col">
+              <SectionLinks />
+            </nav>
+          </MobileMenu>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Hero() {
+  return (
+    <section aria-labelledby="headline" className="hero">
+      <div className="page-width hero-copy">
+        <h1 id="headline">
+          One wedding.{" "}
+          <em className="block text-berry">One shared plan.</em>
+        </h1>
+        <p className="intro">
+          Plan your events, share tasks with family and friends, and track guest replies in one place.
+        </p>
+        <div className="hero-actions">
+          <StartPlanning />
+          <a href="#sample" className="secondary-action">
+            View sample plan <Arrow className="rotate-90" />
+          </a>
+        </div>
+      </div>
+      <div className="hero-art">
+        <Image
+          src={lakeside}
+          alt="An illustrated couple looking out over a palace on the lake in Udaipur"
+          className="size-full object-cover"
+          preload
+          sizes="(min-width: 1728px) 1152px, (min-width: 768px) 67vw, 115vw"
+        />
+      </div>
+    </section>
   );
 }
 
 export default function Home() {
   return (
-    <main className="welcome relative isolate grid place-items-center text-center">
-      <LakeView />
-      <div>
-        <Lotus />
-        <h1 className="mt-4 font-serif leading-tight tracking-[-0.045em]">
-          The Wedding Hub
-        </h1>
-        <p className="tagline mt-2 font-serif text-balance text-berry italic">
-          Plan every celebration, together.
-        </p>
-        <div aria-hidden="true" className="divider mx-auto">
-          <span className="size-1.5 rotate-45 bg-berry" />
+    <div id="top">
+      <a href="#main" className="sr-only z-50 rounded-lg bg-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:p-3">
+        Skip to main content
+      </a>
+      <Header />
+      <main id="main" tabIndex={-1} className="outline-none">
+        <SampleWedding>
+          <Hero />
+          <DashboardPreview />
+          <PlanningSteps />
+          <Features />
+          <GuestExperience />
+        </SampleWedding>
+        <QuestionsAndStart />
+      </main>
+      <footer className="border-t border-rule">
+        <div className="page-width flex flex-wrap items-center justify-between gap-6 py-8 max-lg:flex-col">
+          <Brand />
+          <nav aria-label="Footer" className="nav-links grid grid-cols-2 justify-items-center sm:flex">
+            <SectionLinks />
+          </nav>
+          <a href="#top" className="inline-flex items-center gap-2 py-3 text-sm font-medium text-berry">
+            Back to top <Arrow className="-rotate-90" />
+          </a>
         </div>
-        <p className="mx-auto max-w-[36ch] leading-relaxed text-balance">
-          From Mehendi to the wedding day, bring all your plans into one place.
-        </p>
-      </div>
-    </main>
+      </footer>
+    </div>
   );
 }
