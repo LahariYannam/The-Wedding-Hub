@@ -28,14 +28,15 @@ export const signupSchema = z.strictObject({
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;
-export type SignupErrors = Partial<Record<keyof SignupInput, string>>;
+export const loginSchema = z.strictObject({ email: emailSchema, password });
+export type LoginInput = z.infer<typeof loginSchema>;
+export type AuthErrors = Partial<Record<keyof SignupInput, string>>;
 
-export function signupErrors(error: z.ZodError<SignupInput>): SignupErrors {
-  const fields = z.flattenError(error).fieldErrors;
+export function authErrors(error: z.ZodError<SignupInput | LoginInput>): AuthErrors {
+  const fields: Partial<Record<keyof SignupInput, string[]>> = z.flattenError(error).fieldErrors;
   return { name: fields.name?.[0], email: fields.email?.[0], password: fields.password?.[0] };
 }
 
-export const loginSchema = z.strictObject({ email: emailSchema, password });
 export const forgotPasswordSchema = z.strictObject({ email: emailSchema });
 export const resetPasswordSchema = z.strictObject({
   token: z.string().trim().min(1).max(512),

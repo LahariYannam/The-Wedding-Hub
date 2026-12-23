@@ -6,9 +6,13 @@ import { promisify } from "node:util";
 import { verify } from "argon2";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
+import { NextRequest } from "next/server";
+import { POST as login } from "../src/app/api/auth/login/route";
+import { POST as logout } from "../src/app/api/auth/logout/route";
+import { GET as me } from "../src/app/api/auth/me/route";
 import { POST } from "../src/app/api/auth/signup/route";
 import { PasswordResetToken, Session, User } from "../src/modules/auth/models";
-import { authDigest, hasActiveSession, SESSION_COOKIE } from "../src/modules/auth/session";
+import { authDigest, sessionUser, SESSION_COOKIE } from "../src/modules/auth/session";
 import { connectMongoDB } from "../src/server/db/mongodb";
 
 const registration = {
@@ -25,9 +29,23 @@ function register(email = registration.email) {
   }));
 }
 
+function authRequest(action: "login" | "logout" | "me", token?: string, payload?: unknown) {
+  return new NextRequest("http://localhost/api/auth/" + action, {
+    method: action === "me" ? "GET" : "POST",
+    headers: {
+      "Content-Type": "application/json", Origin: "http://localhost", Host: "localhost",
+      Cookie: token ? SESSION_COOKIE + "=" + token : "",
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
 test("authentication storage in a disposable, loopback-only MongoDB", async (t) => {
   // Never connect to the developer's database, even if a URI is already set.
-  const server = await MongoMemoryReplSet.create({ replSet: { count: 1, ip: "127.0.0.1" } });
+  const server = await MongoMemoryReplSet.create({
+    replSet: { count: 1, ip: "127.0.0.1" },
+    instanceOpts: [{ launchTimeout: 90_000 }],
+  });
   const previous = process.env;
   process.env = {
     ...previous,
@@ -109,10 +127,86 @@ test("authentication storage in a disposable, loopback-only MongoDB", async (t) 
     assert.equal(session.tokenHash, authDigest("session", cookie.value));
     assert.notEqual(cookie.value, session.tokenHash);
     assert.equal(Number(cookie.expires), session.expiresAt.getTime());
-    assert.equal(await hasActiveSession(cookie.value), true);
-    assert.equal(await hasActiveSession("x".repeat(43)), false);
+    assert.equal((await sessionUser(cookie.value))?.id, record.id);
+    assert.equal(await sessionUser("x".repeat(43)), null);
     await Session.updateOne({ _id: session._id }, { expiresAt: new Date(0) });
-    assert.equal(await hasActiveSession(cookie.value), false);
+    assert.equal(await sessionUser(cookie.value), null);
+    assert.equal((await me(authRequest("me", cookie.value))).status, 401);
+    assert.equal((await logout(authRequest("logout", cookie.value))).status, 401);
+  });
+
+  await t.test("login checks the password, creates a fresh session and logout revokes only that session", async () => {
+    const email = "Cora+plan@example.com";
+    const created = await register(email);
+    const original = created.cookies.get(SESSION_COOKIE)!.value;
+    const { data } = await created.json();
+    const credentials = { email: "  " + email.toUpperCase() + " ", password: registration.password };
+    const response = await login(authRequest("login", undefined, credentials));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { data });
+    const cookie = response.cookies.get(SESSION_COOKIE)!;
+    assert.ok(cookie.httpOnly && cookie.secure && cookie.sameSite === "lax" && cookie.path === "/");
+    assert.notEqual(cookie.value, original);
+    const current = await me(authRequest("me", cookie.value));
+    assert.equal(current.status, 200);
+    assert.match(current.headers.get("cache-control")!, /no-store/);
+    assert.deepEqual(await current.json(), { data: { user: data.user, membership: null, wedding: null } });
+
+    const ended = await logout(authRequest("logout", cookie.value));
+    assert.equal(ended.status, 200);
+    assert.deepEqual(await ended.json(), { success: true });
+    assert.equal(ended.cookies.get(SESSION_COOKIE)?.maxAge, 0);
+    assert.equal((await me(authRequest("me", cookie.value))).status, 401);
+    assert.equal((await logout(authRequest("logout", cookie.value))).status, 401);
+    assert.equal((await me(authRequest("me", original))).status, 200);
+  });
+
+  await t.test("current wedding comes only from the authenticated user's membership", async () => {
+    const email = "family@example.com";
+    const created = await register(email);
+    const { data: { user } } = await created.json();
+    const db = first.db!;
+    const wedding = { brideName: "Ria", groomName: "Jay", weddingDate: "2028-10-16" };
+    const { insertedId: weddingId } = await db.collection("weddings").insertOne({ ...wedding, description: "private" });
+    await db.collection("wedding_memberships").insertOne({
+      userId: new mongoose.Types.ObjectId(user.id), weddingId, role: "MANAGER",
+    });
+    const loggedIn = await login(authRequest("login", undefined, { email, password: registration.password }));
+    assert.deepEqual(await loggedIn.json(), { data: { user, hasWedding: true } });
+    const cookie = loggedIn.cookies.get(SESSION_COOKIE)!.value;
+    const current = await me(authRequest("me", cookie));
+    assert.deepEqual(await current.json(), {
+      data: { user, membership: { role: "MANAGER" }, wedding: { ...wedding, id: weddingId.toString() } },
+    });
+    const other = await register("other@example.com");
+    const unrelated = await me(authRequest("me", other.cookies.get(SESSION_COOKIE)!.value));
+    assert.equal((await unrelated.json()).data.wedding, null);
+    await User.deleteOne({ _id: user.id });
+    assert.equal((await me(authRequest("me", cookie))).status, 401);
+  });
+
+  await t.test("credential failures are indistinguishable and limited independently from signup", async (t) => {
+    const email = "registration@example.com";
+    const start = Date.now();
+    const clock = t.mock.method(Date, "now", () => start);
+    const created = await register(email);
+    assert.equal(created.status, 201);
+    const previousSessions = await Session.countDocuments();
+    for (const address of ["unknown@example.com", ...Array(10).fill(email)]) {
+      const response = await login(authRequest("login", undefined, { email: address, password: "wrong" }));
+      assert.equal(response.status, 401);
+      assert.equal(response.headers.has("set-cookie"), false);
+      assert.deepEqual(await response.json(), {
+        error: { code: "UNAUTHENTICATED", message: "Invalid email or password." },
+      });
+    }
+    const credentials = { email: email.toUpperCase(), password: registration.password };
+    const blocked = await login(authRequest("login", undefined, credentials));
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get("retry-after")) > 0);
+    assert.equal(await Session.countDocuments(), previousSessions);
+    clock.mock.mockImplementation(() => start + 900_000);
+    assert.equal((await login(authRequest("login", undefined, credentials))).status, 200);
   });
 
   await t.test("a session write failure rolls back account creation", async (t) => {

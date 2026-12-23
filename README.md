@@ -2,8 +2,8 @@
 
 A shared wedding plan for couples, families and friends. The public homepage
 at `/` includes a sample dashboard, household invitation and wedding website.
-The demos reset on reload. **Start planning** opens `/signup`. Accounts
-created there persist in the configured database. See
+The demos reset on reload. **Start planning** opens `/signup` and
+**Sign in** opens `/login`. Accounts persist in the configured database. See
 [project status](docs/PROJECT_STATUS.md) for the latest milestone.
 
 ## Run locally
@@ -38,7 +38,7 @@ place of `npm.cmd`.
 4. Run `npm.cmd run db:check` to connect and ping the database. The command
    closes its connection without creating accounts or collections. Restart
    the dev server after changing the URI.
-5. For sign-up, set `AUTH_SECRET` in `.env.local` to a private, random
+5. For authentication, set `AUTH_SECRET` in `.env.local` to a private, random
    32-byte hex key. Generate a key once per environment, only if missing,
    using the command below. Keep the same key across server instances.
    Replacing it invalidates existing sessions. Restart the dev server after setup.
@@ -52,23 +52,33 @@ server process. The [authentication models](src/modules/auth/models.ts) define
 users, sessions and password reset tokens. Sign-up requires a replica set
 such as Atlas because the account and session are saved in one transaction.
 
-## Try sign-up
+## Try sign-up, sign-in and sign-out
 
 1. Open [the sign-up page](http://localhost:3000/signup) from **Start planning**.
    Submitting creates a real development account. Use an email you control and
    a unique test password of 15–128 characters. No verification email is sent.
-2. Refresh the confirmation page to verify the session. The cookie expires
-   after seven days. Sign-in and sign-out are still in development, so use
-   a private window for testing and close it when finished.
-3. In a separate session, try the same address in a different case. The page
-   should flag the email and preserve the other fields.
+2. Refresh [My account](http://localhost:3000/account) to verify your session.
+   The homepage now offers **My account** and **Sign out**. The sample
+   plan remains a demo. Wedding setup will arrive in Feature 03.
+3. Sign out and revisit `/account`. You should land on `/login`. Try
+   an incorrect password, then sign in using the original password and
+   the same email in a different case. Password recovery is still pending.
+4. Open a second tab on `/account`. Sign out in the first tab. Both tabs
+   should reflect the change. A separate browser profile signed in to
+   the same account should keep its own session.
 
-`POST /api/auth/signup` accepts same-origin JSON. It stores an Argon2id
-password hash and an HMAC-SHA-256 session digest. The raw session token
-stays in an HttpOnly cookie with SameSite=Lax and Secure in production.
-After validation, shared fixed windows in `rate_limits` allow 60 attempts
-per minute overall and 5 per normalized email per 15 minutes. The counters
-use keyed digests for email addresses and expire automatically.
+`POST /api/auth/signup` and `POST /api/auth/login` accept same-origin JSON.
+Passwords use Argon2id. Each successful request starts a seven-day session.
+The database holds an HMAC-SHA-256 digest of the token. The browser gets
+an HttpOnly cookie with SameSite=Lax and Secure in production.
+`POST /api/auth/logout` revokes the current session and clears its cookie.
+`GET /api/auth/me` returns the current user and their wedding membership,
+if one exists. It returns 401 for missing, expired or revoked sessions.
+
+After validation, shared fixed windows in `rate_limits` count attempts,
+including successes. Sign-up allows 60 per minute overall and 5 per
+normalized email per 15 minutes. Sign-in has separate limits of 120 and
+10 respectively. Counters use keyed digests and expire automatically.
 
 ## Edit the homepage
 
@@ -88,7 +98,8 @@ npm.cmd run build
 ```
 
 Run `npm.cmd run test:db` separately to check connection reuse, concurrent
-sign-up, rollback, session expiry, indexes and rate limiting on a disposable replica set on
+sign-up, rollback, login, session expiry, logout, membership isolation,
+indexes and rate limiting against a disposable replica set on
 `127.0.0.1`. This test ignores your Atlas URI. Its first run downloads a
 MongoDB binary (about 900 MB on Windows), which can take several minutes.
 Subsequent runs use the cache.
@@ -98,7 +109,7 @@ browser's default font size to 24px and 32px. Sign in and the menu button
 should stay visible without horizontal scrolling.
 
 Open the mobile menu, Tab to a link and click the menu button. The menu
-should close on the first click. In the account notice and website preview,
+should close on the first click. In the password recovery notice and website preview,
 Tab and Shift+Tab should skip controls behind the dialog. Escape should
 return focus to the button that opened it.
 

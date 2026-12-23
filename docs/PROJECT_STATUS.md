@@ -3,8 +3,8 @@
 Last updated 2026-12-23 · Branch `dev` · Phase 1 — Foundation
 
 Feature 02 is in progress. The desktop and mobile designs are approved.
-Step 2.6 adds sign-up and an initial session. Step 2.7 is sign-in, sign-out
-and showing account state across the app.
+Step 2.7 adds sign-in, sign-out and the current account. Step 2.8 is
+password recovery, including reset emails and expiring links.
 
 ## Feature tracker
 
@@ -12,7 +12,7 @@ and showing account state across the app.
 | --- | --- | --- | --- |
 | 00 | Project scaffold | Complete | Next.js App Router, TypeScript, Tailwind CSS and npm scripts (`7836b0a`) |
 | 01 | Public homepage | Complete | Responsive homepage at `/` with interactive samples (`af59f5a`) |
-| 02 | Authentication | In progress | Sign-up and initial session complete. Sign-in, sign-out and recovery pending |
+| 02 | Authentication | In progress | Sign-up, sign-in, sign-out and sessions complete. Password recovery pending |
 | 03 | Wedding creation | Planned | Set up a wedding and its details |
 | 04 | Wedding dashboard | Planned | Show the signed-in team's wedding data |
 | 05 | Wedding members | Planned | Invite the planning team and manage roles |
@@ -33,10 +33,12 @@ livestreams, galleries and production readiness.
   and submit or edit a household RSVP. Reloading resets the samples.
 - **Start planning** opens `/signup`. The form submits to `POST /api/auth/signup`.
   The app hashes the password with Argon2id and creates an account and a
-  seven-day session together. Reloading `/signup` checks the session cookie
-  and shows the next step. Wedding setup is planned for Feature 03.
-- **Sign in** opens an availability notice. Use a private browser window
-  to test registration until sign-out is available.
+  seven-day session together. Wedding setup is planned for Feature 03.
+- **Sign in** opens `/login`. Both sign-up and sign-in lead to `/account`.
+  Signed-in visitors see **My account** and **Sign out** on the homepage.
+  Signing out revokes just the current session and clears its cookie.
+- `GET /api/auth/me` returns the current user and their own wedding and
+  membership when present. The homepage plan remains a sample.
 - Shared Zod schemas cover sign-up, login and password recovery. New passwords
   allow 15–128 Unicode characters including spaces. Email comparisons ignore
   surrounding whitespace and case while preserving the original spelling.
@@ -63,9 +65,17 @@ livestreams, galleries and production readiness.
   Chrome checks covered desktop and mobile sign-up, validation, keyboard
   focus, duplicate email feedback and reloading with a session. All test
   accounts were confined to the temporary database.
-- Step 2.7 should replace the sign-in notice, implement login and logout,
-  and make the navigation reflect the current session. Password recovery
-  follows in Step 2.8. Authentication is still under development.
+- Step 2.7 passed lint, type checking, production build, 15 unit tests and
+  7 integration tests. These cover same-origin checks, login throttling,
+  generic credential errors, cookie expiry, session revocation, independent
+  device sessions and membership isolation. Chrome checks at six widths
+  covered responsive layouts. At desktop and phone widths, sign-up,
+  invalid credentials, login, reload, two-tab session changes, sign-out
+  and retry after a network failure passed against a temporary database.
+  A transient Atlas connection error cleared on retry. The live database
+  passed the read-only ping without changing connection settings.
+- **Forgot password?** currently explains that reset emails are unavailable.
+  Step 2.8 will implement password recovery before authentication is released.
 - Follow the [PRD](PRD.md), [system design](SYSTEM_DESIGN.md),
   [database design](DATABASE_DESIGN.md) and [API contracts](API_DESIGN.md).
   These approved documents use the earlier project name **Make My Marriage**.

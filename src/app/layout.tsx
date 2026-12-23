@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { SessionSync } from "@/modules/auth/session-sync";
 import "./globals.css";
 
 const dmSans = localFont({
@@ -29,6 +30,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${dmSans.variable} ${cormorant.variable}`}>
       <body className="bg-ivory font-sans text-plum antialiased selection:bg-blush selection:text-wine">
+        <SessionSync />
         {children}
       </body>
     </html>

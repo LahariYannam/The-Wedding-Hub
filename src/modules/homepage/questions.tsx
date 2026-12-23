@@ -2,7 +2,6 @@ import Image from "next/image";
 import lake from "@/app/lake.png";
 import { StartPlanning } from "./brand";
 import { Icon } from "./icon";
-import { AccountNotice } from "./account-notice";
 
 const questions = [
   {
@@ -27,7 +26,7 @@ const questions = [
   },
 ];
 
-export function QuestionsAndStart() {
+export function QuestionsAndStart({ signedIn }: { signedIn: boolean }) {
   return (
     <>
       <section id="faqs" className="page-section page-width grid items-start gap-8 border-t border-rule md:grid-cols-[2fr_3fr] md:gap-16">
@@ -54,9 +53,8 @@ export function QuestionsAndStart() {
         <Image src={lake} alt="" fill sizes="100vw" className="-z-20 object-cover object-[center_94%]" />
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,#fffaf4,#fffaf4dc_38%,#fffaf476_66%,transparent)]" />
         <h2 className="section-title">Ready to plan <em className="text-berry">together?</em></h2>
-        <div className="mt-7"><StartPlanning /></div>
+        <div className="mt-7"><StartPlanning signedIn={signedIn} /></div>
       </section>
-      <AccountNotice />
     </>
   );
 }

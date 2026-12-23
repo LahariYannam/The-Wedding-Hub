@@ -1,9 +1,11 @@
 import Image from "next/image";
+import Link from "next/link";
+import { currentUser } from "@/modules/auth/current-user";
+import { SignOut } from "@/modules/auth/sign-out";
 import lakeside from "@/modules/homepage/lakeside-wedding.png";
 import { Arrow, Brand, StartPlanning } from "@/modules/homepage/brand";
 import { SampleWedding } from "@/modules/homepage/previews";
 import { DashboardPreview } from "@/modules/homepage/dashboard";
-import { DialogTrigger } from "@/modules/homepage/dialog-trigger";
 import { MobileMenu } from "@/modules/homepage/mobile-menu";
 import { PlanningSteps, Features } from "@/modules/homepage/planning";
 import { GuestExperience } from "@/modules/homepage/guest-experience";
@@ -20,7 +22,7 @@ function SectionLinks() {
   );
 }
 
-function Header() {
+function Header({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="sticky top-0 z-30 border-b border-rule/80 bg-ivory/95 backdrop-blur-md">
       <div className="page-width flex h-17 items-center justify-between gap-2 lg:h-20">
@@ -29,10 +31,12 @@ function Header() {
           <SectionLinks />
         </nav>
         <div className="flex shrink-0 items-center gap-1 lg:gap-7">
-          <DialogTrigger dialogId="account-notice" className="min-h-11 whitespace-nowrap px-1 text-sm font-medium hover:text-berry lg:text-[15px]">
-            Sign in
-          </DialogTrigger>
-          <StartPlanning compact />
+          {signedIn ? <SignOut inHeader /> : (
+            <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap px-1 text-sm font-medium hover:text-berry lg:text-[15px]">
+              Sign in
+            </Link>
+          )}
+          <StartPlanning signedIn={signedIn} compact />
           <MobileMenu>
             <nav aria-label="Mobile" className="nav-links flex flex-col">
               <SectionLinks />
@@ -44,7 +48,7 @@ function Header() {
   );
 }
 
-function Hero() {
+function Hero({ signedIn }: { signedIn: boolean }) {
   return (
     <section aria-labelledby="headline" className="hero">
       <div className="page-width hero-copy">
@@ -56,7 +60,7 @@ function Hero() {
           Plan your events, share tasks with family and friends, and track guest replies in one place.
         </p>
         <div className="hero-actions">
-          <StartPlanning />
+          <StartPlanning signedIn={signedIn} />
           <a href="#sample" className="secondary-action">
             View sample plan <Arrow className="rotate-90" />
           </a>
@@ -75,22 +79,23 @@ function Hero() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const signedIn = Boolean(await currentUser());
   return (
     <div id="top">
       <a href="#main" className="sr-only z-50 rounded-lg bg-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:p-3">
         Skip to main content
       </a>
-      <Header />
+      <Header signedIn={signedIn} />
       <main id="main" tabIndex={-1} className="outline-none">
         <SampleWedding>
-          <Hero />
+          <Hero signedIn={signedIn} />
           <DashboardPreview />
           <PlanningSteps />
           <Features />
           <GuestExperience />
         </SampleWedding>
-        <QuestionsAndStart />
+        <QuestionsAndStart signedIn={signedIn} />
       </main>
       <footer className="border-t border-rule">
         <div className="page-width flex flex-wrap items-center justify-between gap-6 py-8 max-lg:flex-col">

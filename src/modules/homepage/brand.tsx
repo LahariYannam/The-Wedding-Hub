@@ -30,13 +30,13 @@ export function Arrow({ className = "" }: { className?: string }) {
   );
 }
 
-export function StartPlanning({ compact = false }: { compact?: boolean }) {
+export function StartPlanning({ compact = false, signedIn }: { compact?: boolean; signedIn: boolean }) {
   return (
     <Link
-      href="/signup"
+      href={signedIn ? "/account" : "/signup"}
       className={`primary-action ${compact ? "hidden min-h-11 px-5 text-sm lg:inline-flex" : ""}`}
     >
-      Start planning
+      {signedIn ? "My account" : "Start planning"}
       {!compact && <Arrow />}
     </Link>
   );

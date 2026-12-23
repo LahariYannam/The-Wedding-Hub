@@ -17,15 +17,19 @@ async function attempt(key: string, windowMs: number, limit: number) {
   const now = Date.now();
   const end = (Math.floor(now / windowMs) + 1) * windowMs;
   const counter = await Limit.findOneAndUpdate(
-    { _id: `signup:${key}:${end}` },
+    { _id: `${key}:${end}` },
     { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(end) } },
     { upsert: true, returnDocument: "after" },
   ).orFail();
   return counter.count > limit ? Math.ceil((end - now) / 1000) : 0;
 }
 
-export async function signupRetryAfter(emailNormalized: string) {
-  const key = authDigest("signup-limit", emailNormalized);
+export async function authRetryAfter(action: "signup" | "login", emailNormalized: string) {
+  const key = authDigest(`${action}-limit`, emailNormalized);
+  const { total, perEmail } = action === "signup"
+    ? { total: 60, perEmail: 5 }
+    : { total: 120, perEmail: 10 };
   await Limit.init();
-  return (await attempt("all", 60_000, 60)) || attempt(key, 15 * 60_000, 5);
+  return (await attempt(`${action}:all`, 60_000, total))
+    || attempt(`${action}:${key}`, 15 * 60_000, perEmail);
 }
