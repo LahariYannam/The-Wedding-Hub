@@ -41,7 +41,7 @@ place of `npm.cmd`.
 5. For authentication, set `AUTH_SECRET` in `.env.local` to a private, random
    32-byte hex key. Generate a key once per environment, only if missing,
    using the command below. Keep the same key across server instances.
-   Replacing it invalidates existing sessions. Restart the dev server after setup.
+   Replacing it invalidates existing sessions and reset links. Restart the dev server after setup.
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
@@ -49,8 +49,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 The app uses [one shared Mongoose connection](src/server/db/mongodb.ts) per
 server process. The [authentication models](src/modules/auth/models.ts) define
-users, sessions and password reset tokens. Sign-up requires a replica set
-such as Atlas because the account and session are saved in one transaction.
+users, sessions and password reset tokens. Sign-up, sign-in and password
+changes use transactions and require a replica set such as Atlas.
 
 ## Try sign-up, sign-in and sign-out
 
@@ -62,7 +62,7 @@ such as Atlas because the account and session are saved in one transaction.
    plan remains a demo. Wedding setup will arrive in Feature 03.
 3. Sign out and revisit `/account`. You should land on `/login`. Try
    an incorrect password, then sign in using the original password and
-   the same email in a different case. Password recovery is still pending.
+   the same email in a different case.
 4. Open a second tab on `/account`. Sign out in the first tab. Both tabs
    should reflect the change. A separate browser profile signed in to
    the same account should keep its own session.
@@ -79,6 +79,37 @@ After validation, shared fixed windows in `rate_limits` count attempts,
 including successes. Sign-up allows 60 per minute overall and 5 per
 normalized email per 15 minutes. Sign-in has separate limits of 120 and
 10 respectively. Counters use keyed digests and expire automatically.
+
+## Set up password recovery
+
+Keep the database and authentication settings in `.env.local`. Add the three
+names from [.env.example](.env.example) and restart the server.
+
+- Set `NEXT_PUBLIC_APP_URL` to the exact origin you use in the browser, such
+  as `http://localhost:3000`. Use your HTTPS origin for deployment. Do not
+  include a path. The app checks this origin on all authentication requests.
+- Set `RESEND_API_KEY` to a private [Resend sending key](https://resend.com/api-keys).
+- Set `RESEND_FROM_EMAIL` to a sender address authorized in your Resend
+  account. Keep click tracking off for reset links.
+
+On [Sign in](http://localhost:3000/login), select **Forgot password?** and
+enter the address of a test account you control. This sends real email
+when configured. Missing settings show a temporary outage for everyone.
+Once configured, the page gives the same confirmation for registered and
+unknown addresses. If delivery fails, request another link after checking
+the address and the spam folder.
+
+Open the link in the email and save a new password. The page removes the
+secret from the address bar, so reopen the original email if you refresh.
+Each link works once for 30 minutes. Changing the password invalidates all
+of that account’s reset links and sessions. Verify that the old password
+fails, the new password works and opening the same link again cannot save
+another password.
+
+`POST /api/auth/forgot-password` allows 30 requests per minute overall and
+3 per normalized email every 15 minutes. `POST /api/auth/reset-password`
+allows 60 per minute overall and 5 per token every 15 minutes. The server
+stores only keyed token digests. Keep reset links private.
 
 ## Edit the homepage
 
@@ -99,8 +130,9 @@ npm.cmd run build
 
 Run `npm.cmd run test:db` separately to check connection reuse, concurrent
 sign-up, rollback, login, session expiry, logout, membership isolation,
-indexes and rate limiting against a disposable replica set on
-`127.0.0.1`. This test ignores your Atlas URI. Its first run downloads a
+single-use reset links, delivery failure, indexes and rate limiting against
+a disposable replica set on `127.0.0.1`. This test simulates email, ignores
+your Atlas URI and needs no Resend key. Its first run downloads a
 MongoDB binary (about 900 MB on Windows), which can take several minutes.
 Subsequent runs use the cache.
 
@@ -109,7 +141,7 @@ browser's default font size to 24px and 32px. Sign in and the menu button
 should stay visible without horizontal scrolling.
 
 Open the mobile menu, Tab to a link and click the menu button. The menu
-should close on the first click. In the password recovery notice and website preview,
+should close on the first click. In the website preview,
 Tab and Shift+Tab should skip controls behind the dialog. Escape should
 return focus to the button that opened it.
 

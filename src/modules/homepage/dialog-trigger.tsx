@@ -7,7 +7,7 @@ export function DialogTrigger({
   className,
   children,
 }: {
-  dialogId: "recovery-notice" | "sample-website";
+  dialogId: "sample-website";
   className: string;
   children: ReactNode;
 }) {

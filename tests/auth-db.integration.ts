@@ -10,8 +10,10 @@ import { NextRequest } from "next/server";
 import { POST as login } from "../src/app/api/auth/login/route";
 import { POST as logout } from "../src/app/api/auth/logout/route";
 import { GET as me } from "../src/app/api/auth/me/route";
+import { POST as reset } from "../src/app/api/auth/reset-password/route";
 import { POST } from "../src/app/api/auth/signup/route";
 import { PasswordResetToken, Session, User } from "../src/modules/auth/models";
+import { requestPasswordReset } from "../src/modules/auth/password-recovery";
 import { authDigest, sessionUser, SESSION_COOKIE } from "../src/modules/auth/session";
 import { connectMongoDB } from "../src/server/db/mongodb";
 
@@ -29,7 +31,7 @@ function register(email = registration.email) {
   }));
 }
 
-function authRequest(action: "login" | "logout" | "me", token?: string, payload?: unknown) {
+function authRequest(action: "login" | "logout" | "me" | "reset-password", token?: string, payload?: unknown) {
   return new NextRequest("http://localhost/api/auth/" + action, {
     method: action === "me" ? "GET" : "POST",
     headers: {
@@ -38,6 +40,16 @@ function authRequest(action: "login" | "logout" | "me", token?: string, payload?
     },
     body: JSON.stringify(payload),
   });
+}
+
+function changePassword(token: string, password = "a much newer passphrase") {
+  return reset(authRequest("reset-password", undefined, { token, password }));
+}
+
+async function deliver(email: string) {
+  const request = await requestPasswordReset(email);
+  assert.equal(request.status, "accepted");
+  await request.deliver();
 }
 
 test("authentication storage in a disposable, loopback-only MongoDB", async (t) => {
@@ -52,6 +64,8 @@ test("authentication storage in a disposable, loopback-only MongoDB", async (t) 
     MONGODB_URI: server.getUri("wedding_hub_test"),
     AUTH_SECRET: randomBytes(32).toString("hex"),
     NEXT_PUBLIC_APP_URL: "http://localhost",
+    RESEND_API_KEY: "test-only",
+    RESEND_FROM_EMAIL: "sender@example.com",
     NODE_ENV: "production",
   };
   t.after(async () => {
@@ -207,6 +221,103 @@ test("authentication storage in a disposable, loopback-only MongoDB", async (t) 
     assert.equal(await Session.countDocuments(), previousSessions);
     clock.mock.mockImplementation(() => start + 900_000);
     assert.equal((await login(authRequest("login", undefined, credentials))).status, 200);
+  });
+
+  await t.test("only known accounts receive mail, with limited requests and no raw token in storage", async (t) => {
+    const email = "Recovery@example.com";
+    await register(email);
+    const start = Date.now();
+    t.mock.method(Date, "now", () => start);
+    const inbox: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+      assert.equal(url, "https://api.resend.com/emails");
+      assert.equal(new Headers(options.headers).get("authorization"), "Bearer test-only");
+      const mail = JSON.parse(String(options.body));
+      assert.equal(mail.to, email);
+      assert.equal(mail.from, "sender@example.com");
+      assert.match(mail.text, /30 minutes/);
+      const link = new URL(mail.text.split("\n\n")[1]);
+      assert.equal(link.origin + link.pathname, "http://localhost/reset-password");
+      assert.equal(link.search, "");
+      assert.match(link.hash, /^#token=[\w-]{43}$/);
+      inbox.push(link.hash.slice(7));
+      return Response.json({ id: "simulated" });
+    });
+    await deliver("unregistered@example.com");
+    assert.equal(inbox.length, 0);
+    await deliver("  " + email.toUpperCase() + " ");
+    await deliver(email);
+    await deliver(email);
+    assert.equal(new Set(inbox).size, 3);
+    const limited = await requestPasswordReset(email.toLowerCase());
+    assert.equal(limited.status, "limited");
+    assert.ok(limited.retryAfter > 0);
+    const record = await PasswordResetToken.collection.findOne({ tokenHash: authDigest("reset-token", inbox[0]) });
+    assert.ok(record);
+    assert.equal(JSON.stringify(record).includes(inbox[0]), false);
+    assert.equal(record.expiresAt.getTime(), start + 30 * 60_000);
+
+    const loginRequest = (password: string) => login(authRequest("login", undefined, { email, password }));
+    const oldSession = (await loginRequest(registration.password)).cookies.get(SESSION_COOKIE)!.value;
+    const other = (await register("unrelated@example.com")).cookies.get(SESSION_COOKIE)!.value;
+    const password = "   a new passphrase 🌸 ";
+    const responses = await Promise.all([changePassword(inbox[0], password), changePassword(inbox[0], password)]);
+    const [ok, rejected] = responses.sort((a, b) => a.status - b.status);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { success: true });
+    assert.equal(ok.headers.has("set-cookie"), false);
+    assert.equal((await rejected.json()).error.code, "INVALID_TOKEN");
+    assert.equal((await (await changePassword(inbox[1])).json()).error.code, "INVALID_TOKEN");
+    assert.equal(await Session.countDocuments({ userId: record.userId }), 0);
+    assert.equal(await sessionUser(oldSession), null);
+    assert.ok(await sessionUser(other));
+    assert.equal((await loginRequest(registration.password)).status, 401);
+    assert.equal((await loginRequest(password)).status, 200);
+  });
+
+  await t.test("rejected delivery removes only its own link and permits retry", async (t) => {
+    const email = "delivery@example.com";
+    await register(email);
+    const before = await PasswordResetToken.countDocuments();
+    const send = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }));
+    await assert.rejects(deliver(email), /Email delivery failed/);
+    assert.equal(await PasswordResetToken.countDocuments(), before);
+    send.mock.mockImplementation(async () => Response.json({ id: "simulated" }));
+    await deliver(email);
+    assert.equal(await PasswordResetToken.countDocuments(), before + 1);
+  });
+
+  await t.test("expired and unknown links cannot update accounts and token attempts are limited", async (t) => {
+    const start = Date.now();
+    t.mock.method(Date, "now", () => start);
+    const expired = randomBytes(32).toString("base64url");
+    await PasswordResetToken.create({
+      userId: user._id, tokenHash: authDigest("reset-token", expired), expiresAt: new Date(start),
+    });
+    assert.equal((await (await changePassword(expired)).json()).error.code, "TOKEN_EXPIRED");
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await (await changePassword("unknown")).json()).error.code, "INVALID_TOKEN");
+    }
+    const limited = await changePassword("unknown");
+    assert.equal(limited.status, 429);
+    assert.ok(Number(limited.headers.get("retry-after")) > 0);
+  });
+
+  await t.test("failed session revocation rolls back the password and link", async (t) => {
+    const email = "recover-rollback@example.com";
+    const original = (await register(email)).cookies.get(SESSION_COOKIE)!.value;
+    const account = await User.findOne({ email }).select("+passwordHash").orFail();
+    const token = randomBytes(32).toString("base64url");
+    const record = await PasswordResetToken.create({
+      userId: account.id, tokenHash: authDigest("reset-token", token), expiresAt: new Date(Date.now() + 60_000),
+    });
+    const log = t.mock.method(console, "error", () => {});
+    t.mock.method(Session, "deleteMany", async () => { throw new Error("Private database error"); });
+    assert.equal((await changePassword(token)).status, 500);
+    assert.deepEqual(log.mock.calls[0].arguments, ["Password update failed in POST /api/auth/reset-password."]);
+    assert.equal((await PasswordResetToken.findById(record.id).orFail()).usedAt, undefined);
+    assert.equal((await User.findById(account.id).select("+passwordHash").orFail()).passwordHash, account.passwordHash);
+    assert.ok(await sessionUser(original));
   });
 
   await t.test("a session write failure rolls back account creation", async (t) => {

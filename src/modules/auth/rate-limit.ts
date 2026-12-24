@@ -24,12 +24,19 @@ async function attempt(key: string, windowMs: number, limit: number) {
   return counter.count > limit ? Math.ceil((end - now) / 1000) : 0;
 }
 
-export async function authRetryAfter(action: "signup" | "login", emailNormalized: string) {
-  const key = authDigest(`${action}-limit`, emailNormalized);
-  const { total, perEmail } = action === "signup"
-    ? { total: 60, perEmail: 5 }
-    : { total: 120, perEmail: 10 };
+const limits = {
+  signup: { total: 60, perKey: 5 },
+  login: { total: 120, perKey: 10 },
+  "forgot-password": { total: 30, perKey: 3 },
+  "reset-password": { total: 60, perKey: 5 },
+};
+
+export type AuthAction = keyof typeof limits;
+
+export async function authRetryAfter(action: AuthAction, identifier: string) {
+  const key = authDigest(`${action}-limit`, identifier);
+  const { total, perKey } = limits[action];
   await Limit.init();
   return (await attempt(`${action}:all`, 60_000, total))
-    || attempt(`${action}:${key}`, 15 * 60_000, perEmail);
+    || attempt(`${action}:${key}`, 15 * 60_000, perKey);
 }

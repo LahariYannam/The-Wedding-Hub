@@ -5,9 +5,13 @@ import { useEffect } from "react";
 
 let channel: BroadcastChannel | undefined;
 
-export function sessionChanged(destination: "/account" | "/") {
+export function notifySessionChange() {
   // Only signal that other tabs should check their cookie. Never send account data.
   channel?.postMessage("changed");
+}
+
+export function sessionChanged(destination: "/account" | "/") {
+  notifySessionChange();
   window.location.replace(destination);
 }
 

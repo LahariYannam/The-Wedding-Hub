@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const MIN_PASSWORD_LENGTH = 15;
 export const MAX_PASSWORD_LENGTH = 128;
+export const RESET_LINK_MINUTES = 30;
 
 export function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -32,13 +33,18 @@ export const loginSchema = z.strictObject({ email: emailSchema, password });
 export type LoginInput = z.infer<typeof loginSchema>;
 export type AuthErrors = Partial<Record<keyof SignupInput, string>>;
 
-export function authErrors(error: z.ZodError<SignupInput | LoginInput>): AuthErrors {
-  const fields: Partial<Record<keyof SignupInput, string[]>> = z.flattenError(error).fieldErrors;
-  return { name: fields.name?.[0], email: fields.email?.[0], password: fields.password?.[0] };
-}
-
 export const forgotPasswordSchema = z.strictObject({ email: emailSchema });
 export const resetPasswordSchema = z.strictObject({
   token: z.string().trim().min(1).max(512),
   password: newPassword,
 });
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export function authErrors(error: z.ZodError): AuthErrors {
+  const fields: AuthErrors = {};
+  for (const { path: [name], message } of error.issues) {
+    if (name === "name" || name === "email" || name === "password") fields[name] ??= message;
+  }
+  return fields;
+}

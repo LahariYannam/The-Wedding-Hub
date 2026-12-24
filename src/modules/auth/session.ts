@@ -3,10 +3,11 @@ import "server-only";
 import { createHmac, randomBytes } from "node:crypto";
 import { connectMongoDB } from "@/server/db/mongodb";
 import { Session, User } from "./models";
+import type { AuthAction } from "./rate-limit";
 
 export const SESSION_COOKIE = "wedding_hub_session";
 
-export function authDigest(purpose: "session" | "signup-limit" | "login-limit", value: string) {
+export function authDigest(purpose: "session" | "reset-token" | `${AuthAction}-limit`, value: string) {
   const key = process.env.AUTH_SECRET;
   if (!key || !/^[0-9a-f]{64}$/i.test(key)) {
     throw new Error("Configure AUTH_SECRET with a 32-byte hex key.");

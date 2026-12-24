@@ -2,13 +2,36 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { RecoveryNotice } from "./recovery-notice";
-import { sessionChanged } from "./session-sync";
+import { RecoveryResult, type RecoveryState } from "./recovery-result";
+import { notifySessionChange, sessionChanged } from "./session-sync";
 import { Arrow } from "@/modules/homepage/brand";
-import { DialogTrigger } from "@/modules/homepage/dialog-trigger";
 import {
-  MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, authErrors, loginSchema, signupSchema, type AuthErrors,
+  MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, authErrors, forgotPasswordSchema,
+  loginSchema, resetPasswordSchema, signupSchema, type AuthErrors,
 } from "./validation";
+
+const forms = {
+  signup: {
+    title: <>Create your <em>account</em></>,
+    description: "Start planning your wedding together.",
+    submit: "Create account", pending: "Creating account…", schema: signupSchema,
+  },
+  login: {
+    title: <>Welcome <em>back</em></>,
+    description: "Sign in to continue planning your wedding.",
+    submit: "Sign in", pending: "Signing in…", schema: loginSchema,
+  },
+  "forgot-password": {
+    title: <>Forgot <em>password?</em></>,
+    description: "Enter your email address to request a reset link.",
+    submit: "Send reset link", pending: "Sending…", schema: forgotPasswordSchema,
+  },
+  "reset-password": {
+    title: <>Reset your <em>password</em></>,
+    description: "Choose a new password for your account.",
+    submit: "Save new password", pending: "Saving…", schema: resetPasswordSchema,
+  },
+};
 
 const fields = [
   { name: "name", label: "Full name", placeholder: "Your full name", autoComplete: "name", type: "text" },
@@ -34,8 +57,14 @@ function PasswordToggle({ visible, toggle }: { visible: boolean; toggle: () => v
   );
 }
 
-export function AuthForm({ mode }: { mode: "signup" | "login" }) {
+type AuthFormProps =
+  | { mode: "signup" | "login" | "forgot-password"; token?: never }
+  | { mode: "reset-password"; token: string };
+
+export function AuthForm({ mode, token }: AuthFormProps) {
   const signingIn = mode === "login";
+  const resetting = mode === "reset-password";
+  const settings = forms[mode];
   const action = `/api/auth/${mode}`;
   const form = useRef<HTMLFormElement>(null);
   const focusAfterSubmit = useRef(false);
@@ -43,6 +72,7 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
   const [errors, setErrors] = useState<AuthErrors>({});
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<RecoveryState>();
 
   useEffect(() => {
     if (pending || !focusAfterSubmit.current) return;
@@ -55,8 +85,8 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
     if (pending) return;
     focusAfterSubmit.current = true;
     setMessage("");
-    const data = new FormData(event.currentTarget);
-    const input = (signingIn ? loginSchema : signupSchema).safeParse(Object.fromEntries(data));
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const input = settings.schema.safeParse(resetting ? { ...data, token } : data);
     if (!input.success) {
       setErrors(authErrors(input.error));
       return;
@@ -70,12 +100,18 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input.data),
       });
+      const { error } = await response.json();
       if (response.ok) {
-        sessionChanged("/account");
+        if (mode === "forgot-password") setResult("requested");
+        else if (resetting) {
+          notifySessionChange();
+          setResult("updated");
+        } else sessionChanged("/account");
         return;
       }
-      const { error } = await response.json();
-      if (error.code === "EMAIL_ALREADY_EXISTS") setErrors({ email: error.message });
+      if (resetting && error.code === "TOKEN_EXPIRED") setResult("expired");
+      else if (resetting && error.code === "INVALID_TOKEN") setResult("invalid");
+      else if (error.code === "EMAIL_ALREADY_EXISTS") setErrors({ email: error.message });
       else if (error.code === "VALIDATION_ERROR" && Object.keys(error.details ?? {}).length) {
         setErrors(error.details);
       } else setMessage(error.message);
@@ -85,11 +121,18 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
     setPending(false);
   }
 
+  if (result) {
+    return <RecoveryResult state={result} retry={() => {
+      setPending(false);
+      setResult(undefined);
+      requestAnimationFrame(() => form.current?.querySelector("input")?.focus());
+    }} />;
+  }
   return (
     <>
-      <h1>{signingIn ? <>Welcome <em>back</em></> : <>Create your <em>account</em></>}</h1>
-      <p className="mt-2 text-[clamp(1rem,4.5vw,1.125rem)] text-[#74425f] lg:text-[clamp(1.125rem,1.75vw,1.5rem)]">
-        {signingIn ? "Sign in to continue planning your wedding." : "Start planning your wedding together."}
+      <h1>{settings.title}</h1>
+      <p className="mt-2 text-pretty text-[clamp(1rem,4.5vw,1.125rem)] text-[#74425f] lg:text-[clamp(1.125rem,1.75vw,1.5rem)]">
+        {settings.description}
       </p>
       <form
         ref={form} method="post" action={action} onSubmit={submit} noValidate
@@ -102,18 +145,19 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
           </p>
         )}
         {fields.map(({ name, label, placeholder, autoComplete, type }) => {
-          if (signingIn && name === "name") return null;
+          if (!(name in settings.schema.shape)) return null;
           const password = name === "password";
           const currentPassword = password && signingIn;
+          const newPassword = password && resetting;
           const error = errors[name];
           return (
             <div key={name}>
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
-                <label htmlFor={name} className="font-bold lg:text-lg">{label}</label>
+                <label htmlFor={name} className="font-bold lg:text-lg">{newPassword ? "New password" : label}</label>
                 {currentPassword && (
-                  <DialogTrigger dialogId="recovery-notice" className="-my-1 py-1 font-medium text-berry hover:underline">
+                  <Link href="/forgot-password" className="-my-1 py-1 font-medium text-berry hover:underline">
                     Forgot password?
-                  </DialogTrigger>
+                  </Link>
                 )}
               </div>
               <div className="relative">
@@ -121,7 +165,7 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
                   name={name} id={name} required readOnly={pending}
                   type={password && visible ? "text" : type}
                   autoComplete={currentPassword ? "current-password" : autoComplete}
-                  placeholder={currentPassword ? "Enter your password" : placeholder}
+                  placeholder={currentPassword ? "Enter your password" : newPassword ? "Enter a new password" : placeholder}
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? name + "-error" : password && !signingIn ? "password-hint" : undefined}
                   onChange={() => {
@@ -145,17 +189,22 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
         <button type="submit" disabled={pending} className="primary-action w-full text-lg font-bold disabled:cursor-wait disabled:opacity-75 lg:min-h-14">
           {pending ? (
             <><span aria-hidden="true" className="size-5 rounded-full border-2 border-white/50 border-t-white motion-safe:animate-spin" />
-              {signingIn ? "Signing in…" : "Creating account…"}</>
-          ) : <>{signingIn ? "Sign in" : "Create account"} <Arrow className="size-6" /></>}
+              {settings.pending}</>
+          ) : <>{settings.submit} <Arrow className="size-6" /></>}
         </button>
       </form>
-      <p className="mt-2 text-center lg:text-lg">
-        {signingIn ? "New here? " : "Already have an account? "}
-        <Link href={signingIn ? "/signup" : "/login"} className="inline-flex min-h-11 items-center font-bold text-berry hover:underline">
-          {signingIn ? "Create an account" : "Sign in"}
+      {resetting || mode === "forgot-password" ? (
+        <Link href="/login" className="mt-3 flex min-h-11 items-center justify-center gap-2 font-bold text-berry hover:underline lg:text-lg">
+          <Arrow className="rotate-180" /> Back to sign in
         </Link>
-      </p>
-      {signingIn && <RecoveryNotice />}
+      ) : (
+        <p className="mt-2 text-center lg:text-lg">
+          {signingIn ? "New here? " : "Already have an account? "}
+          <Link href={signingIn ? "/signup" : "/login"} className="inline-flex min-h-11 items-center font-bold text-berry hover:underline">
+            {signingIn ? "Create an account" : "Sign in"}
+          </Link>
+        </p>
+      )}
     </>
   );
 }
