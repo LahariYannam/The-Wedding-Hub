@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import mongoose from "mongoose";
 import { POST } from "./route";
 
 const previous = process.env;
@@ -44,4 +45,28 @@ test("validation reports safe field messages without echoing the input", async (
     email: "Enter a valid email address.",
     password: "Use at least 15 characters.",
   });
+});
+
+test("an unreachable database returns a retryable signup error and keeps diagnostics on the server", async (t) => {
+  process.env.MONGODB_URI = "mongodb://127.0.0.1/example";
+  t.after(() => { process.env.MONGODB_URI = ""; });
+  const log = t.mock.method(console, "error", () => {});
+  t.mock.method(mongoose, "connect", async () => {
+    throw new mongoose.Error.MongooseServerSelectionError("Private driver details");
+  });
+  const response = await request(JSON.stringify({
+    name: "Ada", email: "ada@example.com", password: "a long enough phrase",
+  }));
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.has("set-cookie"), false);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await response.json(), {
+    error: {
+      code: "EXTERNAL_SERVICE_ERROR",
+      message: "Sign-up is temporarily unavailable. Please try again in a few minutes.",
+    },
+  });
+  const diagnostic = log.mock.calls[0].arguments.join(" ");
+  assert.match(diagnostic, /IP Access List/);
+  assert.doesNotMatch(diagnostic, /Private driver details|127\.0\.0\.1|ada@example\.com/);
 });

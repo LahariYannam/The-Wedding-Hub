@@ -52,6 +52,15 @@ server process. The [authentication models](src/modules/auth/models.ts) define
 users, sessions and password reset tokens. Sign-up, sign-in and password
 changes use transactions and require a replica set such as Atlas.
 
+If sign-up is temporarily unavailable, run `npm.cmd run db:check` first.
+If no server is reachable, check that the development cluster is running.
+In its Atlas project, open **Security → Database & Network Access → IP Access List**.
+If your current IP is missing, use **Add IP Address → Add My Current IP Address**
+and choose a [temporary entry](https://www.mongodb.com/docs/atlas/security/ip-access-list/).
+Allow only your current address. Wait for **Active**, run the check again
+and retry sign-up once the ping succeeds. An IP change or an expired entry
+can interrupt access even if the connection string has stayed the same.
+
 ## Try sign-up, sign-in and sign-out
 
 1. Open [the sign-up page](http://localhost:3000/signup) from **Start planning**.

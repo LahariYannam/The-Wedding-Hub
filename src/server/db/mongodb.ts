@@ -26,8 +26,13 @@ export async function connectMongoDB() {
 
     cache.weddingHubConnection = mongoose
       .connect(uri, { serverSelectionTimeoutMS: 10000, bufferCommands: false })
-      .catch(() => {
+      .catch((error: unknown) => {
         // Driver errors may include credentials or host details.
+        if (error instanceof mongoose.Error.MongooseServerSelectionError) {
+          throw new DatabaseConnectionError(
+            "No MongoDB server was reachable. For Atlas, check the cluster status and confirm your current IP is active in the project's IP Access List.",
+          );
+        }
         throw new DatabaseConnectionError(
           "MongoDB connection failed. Check the URI, database user and network access.",
         );

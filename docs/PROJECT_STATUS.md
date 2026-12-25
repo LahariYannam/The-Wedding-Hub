@@ -1,10 +1,11 @@
 # The Wedding Hub project status
 
-Last updated 2026-12-24 · Branch `dev` · Phase 1 — Foundation
+Last updated 2026-12-25 · Branch `dev` · Phase 1 — Foundation
 
-Step 2.8 implements password recovery. The full flow passed with simulated
-email delivery. Next, configure Resend and verify one real reset with a
-development account before closing Feature 02 and designing wedding creation.
+Development sign-up is blocked by a MongoDB Atlas connection failure.
+Next, check the cluster and the project's IP access list, run
+`npm.cmd run db:check` and retry sign-up. Once access is restored,
+configure Resend and verify one real reset before closing Feature 02.
 
 ## Feature tracker
 
@@ -12,7 +13,7 @@ development account before closing Feature 02 and designing wedding creation.
 | --- | --- | --- | --- |
 | 00 | Project scaffold | Complete | Next.js App Router, TypeScript, Tailwind CSS and npm scripts (`7836b0a`) |
 | 01 | Public homepage | Complete | Responsive homepage at `/` with interactive samples (`af59f5a`) |
-| 02 | Authentication | In progress | Sign-up, sign-in, sign-out, sessions and password recovery implemented. Live delivery check pending |
+| 02 | Authentication | Blocked | Sign-up and sessions work on a temporary database. Development Atlas access and live email verification pending |
 | 03 | Wedding creation | Planned | Set up a wedding and its details |
 | 04 | Wedding dashboard | Planned | Show the signed-in team's wedding data |
 | 05 | Wedding members | Planned | Invite the planning team and manage roles |
@@ -52,6 +53,17 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
+- On December 25 the development connection failed during the TLS handshake
+  on all three Atlas servers. The cluster status and allowed IP addresses
+  remain unverified. See [database troubleshooting](../README.md#connect-a-development-database).
+  Sign-up now returns HTTP 503 on connection failure. Database diagnostics
+  stay on the server. No connection settings or Atlas permissions changed.
+- Lint, type checking, the production build, 19 unit tests and 11 integration
+  tests passed. With a disposable database offline, the production signup
+  API returned 503 without a cookie. When the database came online, retrying
+  created the account and a working session without restarting the app.
+  A duplicate attempt returned 409. Browser access was unavailable to check
+  the revised error message on desktop and phone.
 - Feature 01 passed lint, type checking and the production build. Chrome checks
   covered desktop and phone widths, enlarged text, keyboard navigation,
   dialog focus, the mobile menu and RSVP edits. See the [verification steps](../README.md#verify-changes).
@@ -60,7 +72,7 @@ livestreams, galleries and production readiness.
   One integration test on a temporary MongoDB server verified the database
   ping, connection reuse, unique emails and tokens, expiry indexes and
   protection of stored hashes. The homepage returned HTTP 200 without a database.
-- The development Atlas connection passed a read-only ping and permission check.
+- The development Atlas connection previously passed a read-only ping and permission check.
   Restrict the app user to the development database before release.
   Follow the [setup steps](../README.md#connect-a-development-database) for
   `MONGODB_URI` and `AUTH_SECRET`. Keep both values private.
