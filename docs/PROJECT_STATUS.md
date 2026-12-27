@@ -2,10 +2,9 @@
 
 Last updated 2026-12-27 · Branch `dev` · Phase 1 — Foundation
 
-Sign-up, sign-in and sign-out passed in Chrome with two test accounts.
-The Atlas connection later failed again during password recovery setup.
-Recheck development access and verify a real reset email before closing
-Feature 02.
+Feature 02 is complete for local development. Account creation and sessions
+passed against Atlas. A real Resend email, password reset and new sign-in
+passed with a disposable account. Next, plan Feature 03, wedding creation.
 
 ## Feature tracker
 
@@ -13,7 +12,7 @@ Feature 02.
 | --- | --- | --- | --- |
 | 00 | Project scaffold | Complete | Next.js App Router, TypeScript, Tailwind CSS and npm scripts (`7836b0a`) |
 | 01 | Public homepage | Complete | Responsive homepage at `/` with interactive samples (`af59f5a`) |
-| 02 | Authentication | In progress | Account flows verified. Atlas reconnection and live reset email pending |
+| 02 | Authentication | Complete | Chrome and Atlas account checks passed. Real email recovery verified on an isolated test account |
 | 03 | Wedding creation | Planned | Set up a wedding and its details |
 | 04 | Wedding dashboard | Planned | Show the signed-in team's wedding data |
 | 05 | Wedding members | Planned | Invite the planning team and manage roles |
@@ -63,10 +62,13 @@ livestreams, galleries and production readiness.
 - Both recovery pages loaded locally. Lint, type checking and the production
   build passed. All 19 unit tests and 11 integration tests passed with
   simulated email delivery.
-- During the subsequent recovery check the local request returned HTTP 500.
-  The database ping failed and all three Atlas servers rejected the TLS
-  connection before authentication. Check the current IP in Atlas and
-  rerun `npm.cmd run db:check` before testing the development database again.
+- Atlas access failed again during recovery setup. After adding the current
+  IP, the development ping passed. A request for an unregistered address
+  returned HTTP 200 with the generic confirmation and no session cookie.
+- The isolated app sent one real reset through Resend to the account owner's
+  inbox. The emailed link was used, the previous session was revoked and
+  a new sign-in succeeded. This test used a disposable MongoDB replica set
+  so no existing account password changed.
 - Lint, type checking, the production build, 19 unit tests and 11 integration
   tests passed. With a disposable database offline, the production signup
   API returned 503 without a cookie. When the database came online, retrying
@@ -102,10 +104,10 @@ livestreams, galleries and production readiness.
   isolation and email failures. Chrome checks at six widths covered both
   forms. At desktop and phone widths, keyboard focus, retry, link reuse,
   sign-out across tabs and signing in with the new password passed.
-- **Open**. The local origin, Resend test sender and private sending key are
-  configured. Verify real delivery and a password change using the
-  [recovery setup](../README.md#set-up-password-recovery). Missing settings
-  show an outage before any account lookup. The forgot-password
+- **Before public release**, verify a sending domain in Resend, configure
+  a sender on that domain and set the deployed HTTPS origin. The test sender
+  only delivers to the Resend account address. See the
+  [recovery setup](../README.md#set-up-password-recovery). The forgot-password
   API prioritizes the generic response in API design section 15. A later
   delivery failure invalidates its link and logs a generic server error.
 - Follow the [PRD](PRD.md), [system design](SYSTEM_DESIGN.md),
