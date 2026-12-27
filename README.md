@@ -19,8 +19,9 @@ npm.cmd run dev
 ```
 
 Open [localhost:3000](http://localhost:3000) or the local address printed by
-Next.js. Press Ctrl+C to stop the server. On macOS or Linux, use `npm` in
-place of `npm.cmd`.
+Next.js. If you set `NEXT_PUBLIC_APP_URL`, open that exact address for all
+steps below. `localhost` and `127.0.0.1` are different origins. Press Ctrl+C
+to stop the server. On macOS or Linux, use `npm` in place of `npm.cmd`.
 
 ## Connect a development database
 
@@ -97,19 +98,26 @@ names from [.env.example](.env.example) and restart the server.
 - Set `NEXT_PUBLIC_APP_URL` to the exact origin you use in the browser, such
   as `http://localhost:3000`. Use your HTTPS origin for deployment. Do not
   include a path. The app checks this origin on all authentication requests.
-- Set `RESEND_API_KEY` to a private [Resend sending key](https://resend.com/api-keys).
-- Set `RESEND_FROM_EMAIL` to a sender address authorized in your Resend
-  account. Keep click tracking off for reset links.
+- Create a [Resend API key](https://resend.com/api-keys) with
+  [Sending access](https://resend.com/docs/dashboard/api-keys/permissions).
+  Paste it after `RESEND_API_KEY=` in the local file. Keep it private.
+- For a local test, set `RESEND_FROM_EMAIL="The Wedding Hub <onboarding@resend.dev>"`.
+  The [Resend test sender](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
+  can only reach the email address on your Resend account. To reach other
+  users, verify your own sending domain and use an address on that domain.
+  Keep click tracking off for reset links.
 
-On [Sign in](http://localhost:3000/login), select **Forgot password?** and
-enter the address of a test account you control. This sends real email
-when configured. Missing settings show a temporary outage for everyone.
-Once configured, the page gives the same confirmation for registered and
-unknown addresses. If delivery fails, request another link after checking
-the address and the spam folder.
+Use a development account you control with the same address as your Resend
+account. If needed, create it first and sign out. Choose **Sign in** and
+then **Forgot password?**. Submit the address once. The confirmation is
+identical for registered and unknown addresses and does not prove delivery.
+Check your inbox and spam folder for **Reset your Wedding Hub password**.
+If the message is missing, check the sender and delivery status in Resend
+before trying again. Missing settings show a temporary outage for everyone.
 
-Open the link in the email and save a new password. The page removes the
-secret from the address bar, so reopen the original email if you refresh.
+Open the link on the computer running the app and save a new password.
+The page removes the secret from the address bar. If you refresh, reopen
+the link from the email.
 Each link works once for 30 minutes. Changing the password invalidates all
 of that account’s reset links and sessions. Verify that the old password
 fails, the new password works and opening the same link again cannot save

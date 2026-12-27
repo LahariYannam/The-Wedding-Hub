@@ -1,11 +1,11 @@
 # The Wedding Hub project status
 
-Last updated 2026-12-25 · Branch `dev` · Phase 1 — Foundation
+Last updated 2026-12-27 · Branch `dev` · Phase 1 — Foundation
 
-Development sign-up is blocked by a MongoDB Atlas connection failure.
-Next, check the cluster and the project's IP access list, run
-`npm.cmd run db:check` and retry sign-up. Once access is restored,
-configure Resend and verify one real reset before closing Feature 02.
+Sign-up, sign-in and sign-out passed in Chrome with two test accounts.
+The Atlas connection later failed again during password recovery setup.
+Recheck development access and verify a real reset email before closing
+Feature 02.
 
 ## Feature tracker
 
@@ -13,7 +13,7 @@ configure Resend and verify one real reset before closing Feature 02.
 | --- | --- | --- | --- |
 | 00 | Project scaffold | Complete | Next.js App Router, TypeScript, Tailwind CSS and npm scripts (`7836b0a`) |
 | 01 | Public homepage | Complete | Responsive homepage at `/` with interactive samples (`af59f5a`) |
-| 02 | Authentication | Blocked | Sign-up and sessions work on a temporary database. Development Atlas access and live email verification pending |
+| 02 | Authentication | In progress | Account flows verified. Atlas reconnection and live reset email pending |
 | 03 | Wedding creation | Planned | Set up a wedding and its details |
 | 04 | Wedding dashboard | Planned | Show the signed-in team's wedding data |
 | 05 | Wedding members | Planned | Invite the planning team and manage roles |
@@ -53,11 +53,20 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
-- On December 25 the development connection failed during the TLS handshake
-  on all three Atlas servers. The cluster status and allowed IP addresses
-  remain unverified. See [database troubleshooting](../README.md#connect-a-development-database).
-  Sign-up now returns HTTP 503 on connection failure. Database diagnostics
-  stay on the server. No connection settings or Atlas permissions changed.
+- On December 27 the Atlas ping passed after correcting the local connection
+  settings and allowing the current IP. The app user has read/write access
+  only to the development database. See [database troubleshooting](../README.md#connect-a-development-database).
+- Chrome Guest mode verified two sign-ups, returning sign-ins, sign-out
+  across tabs, refresh, redirects after sign-out, duplicate email and wrong
+  password handling. All 32 local API and page checks passed, including
+  independent sessions. The test accounts and sessions were removed.
+- Both recovery pages loaded locally. Lint, type checking and the production
+  build passed. All 19 unit tests and 11 integration tests passed with
+  simulated email delivery.
+- During the subsequent recovery check the local request returned HTTP 500.
+  The database ping failed and all three Atlas servers rejected the TLS
+  connection before authentication. Check the current IP in Atlas and
+  rerun `npm.cmd run db:check` before testing the development database again.
 - Lint, type checking, the production build, 19 unit tests and 11 integration
   tests passed. With a disposable database offline, the production signup
   API returned 503 without a cookie. When the database came online, retrying
@@ -72,10 +81,6 @@ livestreams, galleries and production readiness.
   One integration test on a temporary MongoDB server verified the database
   ping, connection reuse, unique emails and tokens, expiry indexes and
   protection of stored hashes. The homepage returned HTTP 200 without a database.
-- The development Atlas connection previously passed a read-only ping and permission check.
-  Restrict the app user to the development database before release.
-  Follow the [setup steps](../README.md#connect-a-development-database) for
-  `MONGODB_URI` and `AUTH_SECRET`. Keep both values private.
 - Step 2.6 passed lint, type checking, production build, 12 unit tests and
   4 integration tests. A temporary MongoDB replica set verified concurrent
   registration, session expiry, transaction rollback and rate limits.
@@ -97,10 +102,10 @@ livestreams, galleries and production readiness.
   isolation and email failures. Chrome checks at six widths covered both
   forms. At desktop and phone widths, keyboard focus, retry, link reuse,
   sign-out across tabs and signing in with the new password passed.
-- **Open**. Set `NEXT_PUBLIC_APP_URL`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL`
-  using the [recovery setup](../README.md#set-up-password-recovery).
-  Live email delivery remains unverified. Missing configuration shows an
-  outage before any account lookup. Once configured, the forgot-password
+- **Open**. The local origin, Resend test sender and private sending key are
+  configured. Verify real delivery and a password change using the
+  [recovery setup](../README.md#set-up-password-recovery). Missing settings
+  show an outage before any account lookup. The forgot-password
   API prioritizes the generic response in API design section 15. A later
   delivery failure invalidates its link and logs a generic server error.
 - Follow the [PRD](PRD.md), [system design](SYSTEM_DESIGN.md),
