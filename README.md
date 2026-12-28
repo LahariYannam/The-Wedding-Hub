@@ -18,10 +18,11 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open [localhost:3000](http://localhost:3000) or the local address printed by
-Next.js. If you set `NEXT_PUBLIC_APP_URL`, open that exact address for all
-steps below. `localhost` and `127.0.0.1` are different origins. Press Ctrl+C
-to stop the server. On macOS or Linux, use `npm` in place of `npm.cmd`.
+Open [The Wedding Hub](http://127.0.0.1:3000). If you set `NEXT_PUBLIC_APP_URL`,
+use that exact address in every tab. Switching between `localhost` and
+`127.0.0.1` changes the origin and can cause authentication requests to
+return HTTP 403. Press Ctrl+C to stop the server. On macOS or Linux, use
+`npm` in place of `npm.cmd`.
 
 ## Connect a development database
 
@@ -64,18 +65,20 @@ can interrupt access even if the connection string has stayed the same.
 
 ## Try sign-up, sign-in and sign-out
 
-1. Open [the sign-up page](http://localhost:3000/signup) from **Start planning**.
+1. Open [the sign-up page](http://127.0.0.1:3000/signup) from **Start planning**.
    Submitting creates a real development account. Use an email you control and
    a unique test password of 15–128 characters. No verification email is sent.
-2. Refresh [My account](http://localhost:3000/account) to verify your session.
+2. Refresh [My account](http://127.0.0.1:3000/account) to verify your session.
    The homepage now offers **My account** and **Sign out**. The sample
    plan remains a demo. Wedding setup will arrive in Feature 03.
 3. Sign out and revisit `/account`. You should land on `/login`. Try
    an incorrect password, then sign in using the original password and
    the same email in a different case.
-4. Open a second tab on `/account`. Sign out in the first tab. Both tabs
-   should reflect the change. A separate browser profile signed in to
-   the same account should keep its own session.
+4. In one browser profile, open the homepage in one tab and `/account`
+   in another. Sign out on the homepage. It should show **Sign in** and
+   the other tab should return to `/login` without a manual reload.
+   A separate browser profile signed in to the same account keeps its own
+   session.
 
 `POST /api/auth/signup` and `POST /api/auth/login` accept same-origin JSON.
 Passwords use Argon2id. Each successful request starts a seven-day session.
@@ -96,7 +99,7 @@ Keep the database and authentication settings in `.env.local`. Add the three
 names from [.env.example](.env.example) and restart the server.
 
 - Set `NEXT_PUBLIC_APP_URL` to the exact origin you use in the browser, such
-  as `http://localhost:3000`. Use your HTTPS origin for deployment. Do not
+  as `http://127.0.0.1:3000`. Use your HTTPS origin for deployment. Do not
   include a path. The app checks this origin on all authentication requests.
 - Create a [Resend API key](https://resend.com/api-keys) with
   [Sending access](https://resend.com/docs/dashboard/api-keys/permissions).
@@ -122,6 +125,12 @@ Each link works once for 30 minutes. Changing the password invalidates all
 of that account’s reset links and sessions. Verify that the old password
 fails, the new password works and opening the same link again cannot save
 another password.
+
+To check account switching, open the reset email for one test user in a
+browser signed in as a second test user. After the reset, select **Sign in**.
+**Keep using this account** should preserve the second user's session.
+**Sign out and continue** should end that session across the browser's tabs
+and open the sign-in form.
 
 `POST /api/auth/forgot-password` allows 30 requests per minute overall and
 3 per normalized email every 15 minutes. `POST /api/auth/reset-password`

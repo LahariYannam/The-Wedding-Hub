@@ -1,5 +1,5 @@
 import { login } from "@/modules/auth/login";
-import { rateLimited, signedIn } from "@/modules/auth/responses";
+import { databaseUnavailable, rateLimited, signedIn } from "@/modules/auth/responses";
 import { authErrors, loginSchema } from "@/modules/auth/validation";
 import { apiError, isSameOrigin, readJson } from "@/server/http";
 
@@ -17,7 +17,9 @@ export async function POST(request: Request) {
       return apiError(401, "UNAUTHENTICATED", "Invalid email or password.");
     }
     return signedIn(result, result.hasWedding, 200);
-  } catch {
+  } catch (error) {
+    const unavailable = databaseUnavailable(error, "Sign-in");
+    if (unavailable) return unavailable;
     console.error("Sign-in failed in POST /api/auth/login.");
     return apiError(500, "INTERNAL_ERROR", "We couldn’t sign you in. Please try again.");
   }

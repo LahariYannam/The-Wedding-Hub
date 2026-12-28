@@ -10,7 +10,7 @@ export function notifySessionChange() {
   channel?.postMessage("changed");
 }
 
-export function sessionChanged(destination: "/account" | "/") {
+export function sessionChanged(destination: "/account" | "/login" | "/") {
   notifySessionChange();
   window.location.replace(destination);
 }

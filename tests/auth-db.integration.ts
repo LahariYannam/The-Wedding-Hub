@@ -275,6 +275,30 @@ test("authentication storage in a disposable, loopback-only MongoDB", async (t) 
     assert.equal((await loginRequest(password)).status, 200);
   });
 
+  await t.test("reset in a different account's browser preserves that session until explicit sign-out", async () => {
+    const first = await register("reset-owner@example.com");
+    const browser = await register("current-browser@example.com");
+    const ownerSession = first.cookies.get(SESSION_COOKIE)!.value;
+    const browserSession = browser.cookies.get(SESSION_COOKIE)!.value;
+    const { data: { user: owner } } = await first.json();
+    const token = randomBytes(32).toString("base64url");
+    await PasswordResetToken.create({
+      userId: owner.id, tokenHash: authDigest("reset-token", token), expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    const result = await reset(authRequest("reset-password", browserSession, {
+      token, password: "another private test phrase",
+    }));
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.has("set-cookie"), false);
+    assert.equal(await sessionUser(ownerSession), null);
+    assert.equal((await sessionUser(browserSession))?.email, "current-browser@example.com");
+
+    const switched = await logout(authRequest("logout", browserSession));
+    assert.equal(switched.status, 200);
+    assert.equal((await me(authRequest("me", browserSession))).status, 401);
+  });
+
   await t.test("rejected delivery removes only its own link and permits retry", async (t) => {
     const email = "delivery@example.com";
     await register(email);

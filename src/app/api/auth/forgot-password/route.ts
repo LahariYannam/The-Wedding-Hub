@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { requestPasswordReset } from "@/modules/auth/password-recovery";
-import { rateLimited } from "@/modules/auth/responses";
+import { databaseUnavailable, rateLimited } from "@/modules/auth/responses";
 import { authErrors, forgotPasswordSchema } from "@/modules/auth/validation";
 import { apiError, isSameOrigin, readJson } from "@/server/http";
 
@@ -24,7 +24,9 @@ export async function POST(request: Request) {
       }
     });
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    const unavailable = databaseUnavailable(error, "Password recovery");
+    if (unavailable) return unavailable;
     console.error("Reset request failed in POST /api/auth/forgot-password.");
     return apiError(500, "INTERNAL_ERROR", "We couldn’t process your request. Please try again.");
   }

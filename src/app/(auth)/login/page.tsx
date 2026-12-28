@@ -5,6 +5,7 @@ export const metadata = {
   description: "Sign in to continue planning your wedding.",
 };
 
-export default function LoginPage() {
-  return <AccountScreen mode="login" />;
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { afterReset } = await searchParams;
+  return <AccountScreen mode="login" afterReset={afterReset === "1"} />;
 }

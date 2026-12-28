@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { membershipFor } from "@/modules/auth/membership";
+import { databaseUnavailable } from "@/modules/auth/responses";
 import { SESSION_COOKIE, sessionUser } from "@/modules/auth/session";
 import { apiError } from "@/server/http";
 
@@ -12,7 +13,9 @@ export async function GET(request: NextRequest) {
       { data: { user, membership, wedding } },
       { headers: { "Cache-Control": "private, no-store" } },
     );
-  } catch {
+  } catch (error) {
+    const unavailable = databaseUnavailable(error, "Account lookup");
+    if (unavailable) return unavailable;
     console.error("Account lookup failed in GET /api/auth/me.");
     return apiError(500, "INTERNAL_ERROR", "We couldn’t check your account. Please try again.");
   }

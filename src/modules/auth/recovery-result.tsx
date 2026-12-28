@@ -14,7 +14,7 @@ const states = {
   },
   updated: {
     title: <>Password <em>updated</em></>,
-    description: "You can now sign in with your new password. We’ve signed you out on all devices.",
+    description: "We’ve signed this account out on all devices. You can now sign in with your new password.",
     action: "Sign in",
     icon: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
   },
@@ -39,6 +39,7 @@ export function RecoveryResult({ state, retry }: { state: RecoveryState; retry?:
   useEffect(() => { heading.current?.focus(); }, []);
   const { title, description, action, icon } = states[state];
   const needsLink = state === "expired" || state === "invalid";
+  const destination = needsLink ? "/forgot-password" : state === "updated" ? "/login?afterReset=1" : "/login";
 
   return (
     <>
@@ -50,7 +51,7 @@ export function RecoveryResult({ state, retry }: { state: RecoveryState; retry?:
       </div>
       <h1 ref={heading} tabIndex={-1} className="outline-none">{title}</h1>
       <p className="mt-3 text-pretty text-lg text-[#74425f] lg:text-xl">{description}</p>
-      <Link href={needsLink ? "/forgot-password" : "/login"} className="primary-action mt-6 w-full text-lg lg:mt-8 lg:min-h-14">
+      <Link href={destination} className="primary-action mt-6 w-full text-lg lg:mt-8 lg:min-h-14">
         {action} <Arrow className="size-6" />
       </Link>
       {state !== "updated" && (

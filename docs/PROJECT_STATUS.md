@@ -1,6 +1,6 @@
 # The Wedding Hub project status
 
-Last updated 2026-12-27 · Branch `dev` · Phase 1 — Foundation
+Last updated 2026-12-28 · Branch `dev` · Phase 1 — Foundation
 
 Feature 02 is complete for local development. Account creation and sessions
 passed against Atlas. A real Resend email, password reset and new sign-in
@@ -36,22 +36,38 @@ livestreams, galleries and production readiness.
   seven-day session together. Wedding setup is planned for Feature 03.
 - **Sign in** opens `/login`. Both sign-up and sign-in lead to `/account`.
   Signed-in visitors see **My account** and **Sign out** on the homepage.
-  Signing out revokes just the current session and clears its cookie.
+  Signing out revokes the current session and clears its cookie. Other tabs
+  sharing that session on the same origin refresh through BroadcastChannel.
+  A separate browser profile or device keeps its own session.
 - **Forgot password?** opens `/forgot-password`. Configured requests return the
   same confirmation for known and unknown addresses. The server sends a
   single-use Resend link to the account address. The link opens `/reset-password`
   and expires after 30 minutes. Changing the password revokes that account’s
-  sessions and outstanding reset links together.
+  sessions and outstanding reset links together. If another account is still
+  signed in on this browser, the sign-in link offers to keep that session
+  or explicitly sign out and continue.
 - `GET /api/auth/me` returns the current user and their own wedding and
   membership when present. The homepage plan remains a sample.
 - Shared Zod schemas cover sign-up, login and password recovery. New passwords
   allow 15–128 Unicode characters including spaces. Email comparisons ignore
   surrounding whitespace and case while preserving the original spelling.
 - The server has a reusable Mongoose connection and models for users,
-  sessions and password reset tokens. The homepage works without a database.
+  sessions and password reset tokens. All six authentication endpoints return
+  HTTP 503 for database connection failures without changing the session
+  cookie. The homepage works without a database.
 
 ## Verification and open items
 
+- On December 28, lint, type checking, the production build, 20 unit tests
+  and 12 integration tests passed. Tests cover database outages on all six
+  auth endpoints and a password reset while a different user is signed in.
+- The production build showed the account choice only when a session was
+  active after a reset. With a disposable database and two simulated tabs
+  using BroadcastChannel, both sign-out actions triggered one refresh in
+  the other tab. Its `/account` request redirected to `/login`. An independent
+  session stayed signed in. Chrome was unavailable for a fresh desktop
+  and phone check of the new account choice. Earlier Chrome checks below
+  covered normal sign-out across tabs.
 - On December 27 the Atlas ping passed after correcting the local connection
   settings and allowing the current IP. The app user has read/write access
   only to the development database. See [database troubleshooting](../README.md#connect-a-development-database).

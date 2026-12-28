@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { resetPassword } from "@/modules/auth/password-recovery";
-import { rateLimited } from "@/modules/auth/responses";
+import { databaseUnavailable, rateLimited } from "@/modules/auth/responses";
 import { authErrors, resetPasswordSchema } from "@/modules/auth/validation";
 import { apiError, isSameOrigin, readJson } from "@/server/http";
 
@@ -17,7 +17,9 @@ export async function POST(request: Request) {
     if (result.status === "expired") return apiError(400, "TOKEN_EXPIRED", "This reset link has expired.");
     if (result.status === "invalid") return apiError(400, "INVALID_TOKEN", "This reset link is no longer valid.");
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    const unavailable = databaseUnavailable(error, "Password reset");
+    if (unavailable) return unavailable;
     console.error("Password update failed in POST /api/auth/reset-password.");
     return apiError(500, "INTERNAL_ERROR", "We couldn’t save your password. Please try again.");
   }

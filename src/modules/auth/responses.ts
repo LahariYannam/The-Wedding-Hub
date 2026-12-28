@@ -1,8 +1,17 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
+import { DatabaseConnectionError } from "@/server/db/mongodb";
 import { apiError } from "@/server/http";
 import { SESSION_COOKIE } from "./session";
+
+// Keep driver details out of the response. Only the connection wrapper supplies safe diagnostics.
+export function databaseUnavailable(error: unknown, operation: string) {
+  if (!(error instanceof DatabaseConnectionError)) return null;
+  console.error(`${operation} unavailable.`, error.message);
+  return apiError(503, "EXTERNAL_SERVICE_ERROR",
+    `${operation} is temporarily unavailable. Please try again in a few minutes.`);
+}
 
 function cookieOptions() {
   return {
