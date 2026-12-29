@@ -72,7 +72,8 @@ livestreams, galleries and production readiness.
   address. The running app preserved the query string and accepted a request
   for field validation there. Mismatched API requests still returned 403.
   Lint, type checking, build, 25 unit tests and 15 integration tests passed.
-  Chrome was unavailable. Atlas remained unreachable for a live sign-in.
+  A later check confirmed the local sign-in page loaded at the configured
+  address. Chrome verification with a personal account remains pending.
 - On December 29, lint, type checking, the production build, 23 unit tests
   and 15 integration tests passed. Two concurrent creates produced one
   wedding. A failed membership insert rolled back and a retry succeeded.
@@ -83,10 +84,11 @@ livestreams, galleries and production readiness.
 - The [onboarding walkthrough](../README.md#try-wedding-onboarding) covers
   both steps. Browser access was unavailable to verify the new desktop and
   phone layouts, keyboard focus and cross-tab refresh visually.
-- The December 29 development Atlas ping failed. A retry discovered three
-  hosts but failed during TLS setup. Check the cluster and the current IP
-  access entry, then run `npm.cmd run db:check` before testing with Atlas.
-  No development accounts or network settings were changed.
+- On December 29, the development Atlas connection recovered after the IP
+  access list check. `npm.cmd run db:check` passed. The running app also
+  queried the sessions collection through `GET /api/auth/me` and returned
+  the expected 401 for a nonexistent session. No user credentials were
+  submitted during these checks.
 - API design sections 17 and 108 require a stable gallery link. Database
   design sections 19 and 20 specify hash-only storage. Onboarding derives
   the token from the wedding ID and `AUTH_SECRET` with a gallery-specific
