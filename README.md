@@ -18,11 +18,14 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open [The Wedding Hub](http://127.0.0.1:3000). If you set `NEXT_PUBLIC_APP_URL`,
-use that exact address in every tab. Switching between `localhost` and
-`127.0.0.1` changes the origin and can cause authentication requests to
-return HTTP 403. Press Ctrl+C to stop the server. On macOS or Linux, use
-`npm` in place of `npm.cmd`.
+Open [The Wedding Hub](http://127.0.0.1:3000). Use the exact address in
+`NEXT_PUBLIC_APP_URL` when configured. In development, opening the homepage,
+account or authentication pages on the other local HTTP address (`localhost`
+or `127.0.0.1`) on the same port redirects to the configured address.
+Refresh older tabs before signing in. API requests still require the exact
+origin. If the port changes, update your local setting and restart Next.js.
+Press Ctrl+C to stop the server. On macOS or Linux, use `npm` in place of
+`npm.cmd`.
 
 ## Connect a development database
 

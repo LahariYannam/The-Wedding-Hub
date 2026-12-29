@@ -65,6 +65,14 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
+- On December 29, opening the sign-in page on `localhost:3000` while the
+  configured address used `127.0.0.1:3000` caused HTTP 403 before credential
+  validation. In development, the homepage, auth and account pages now
+  redirect between those local names on the same port to use the configured
+  address. The running app preserved the query string and accepted a request
+  for field validation there. Mismatched API requests still returned 403.
+  Lint, type checking, build, 25 unit tests and 15 integration tests passed.
+  Chrome was unavailable. Atlas remained unreachable for a live sign-in.
 - On December 29, lint, type checking, the production build, 23 unit tests
   and 15 integration tests passed. Two concurrent creates produced one
   wedding. A failed membership insert rolled back and a retry succeeded.
