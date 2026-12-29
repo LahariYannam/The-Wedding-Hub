@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   // Keep our project instructions in AGENTS.md without the framework boilerplate.
   agentRules: false,
   devIndicators: false,
+  // Next dev already accepts localhost. The local sign-in redirect also
+  // needs scripts and the development WebSocket on the numeric address.
+  allowedDevOrigins: ["127.0.0.1"],
   async redirects() {
     // Keep local pages, cookies and password recovery on one origin. Never
     // redirect API submissions or loosen their Origin/Host checks.

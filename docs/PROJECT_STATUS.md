@@ -65,13 +65,20 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
+- On December 29, Next.js blocked development resources on the configured
+  `127.0.0.1` address. Adding that address to `allowedDevOrigins` restored
+  script requests and the development WebSocket. The user confirmed
+  password reveal, sign-up and sign-in in Chrome. The login, signup and
+  reset pages each loaded all 21 scripts with the local Origin header.
+  Foreign sign-in and sign-up requests still returned 403. The development
+  Atlas ping, lint, type checking, production build, 26 unit tests and 15
+  integration tests passed. Phone layout checks remain open.
 - On December 29, the password field on sign-in, sign-up and reset gained
   a dedicated **Show** / **Hide** button beside the input. Lint, type
   checking, the production build, 25 unit tests and 15 integration tests
   passed. Temporary React DOM tests verified repeated clicks with dummy
   values, including after hydration. The value stayed intact and no form
   was submitted. The original issue did not reproduce in simulation.
-  Verify the button in Chrome at desktop and phone widths using dummy text.
 - On December 29, opening the sign-in page on `localhost:3000` while the
   configured address used `127.0.0.1:3000` caused HTTP 403 before credential
   validation. In development, the homepage, auth and account pages now
@@ -80,7 +87,7 @@ livestreams, galleries and production readiness.
   for field validation there. Mismatched API requests still returned 403.
   Lint, type checking, build, 25 unit tests and 15 integration tests passed.
   A later check confirmed the local sign-in page loaded at the configured
-  address. Chrome verification with a personal account remains pending.
+  address.
 - On December 29, lint, type checking, the production build, 23 unit tests
   and 15 integration tests passed. Two concurrent creates produced one
   wedding. A failed membership insert rolled back and a retry succeeded.
