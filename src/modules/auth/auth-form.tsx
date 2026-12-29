@@ -45,14 +45,16 @@ function PasswordToggle({ visible, toggle }: { visible: boolean; toggle: () => v
       type="button"
       aria-label={visible ? "Hide password" : "Show password"}
       aria-controls="password"
+      onMouseDown={(event) => event.preventDefault()}
       onClick={toggle}
-      className="absolute inset-y-0 right-1 grid w-12 place-items-center rounded-xl hover:text-berry"
+      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-berry hover:bg-blush sm:px-4"
     >
-      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <svg aria-hidden="true" className="pointer-events-none" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
         <path d="M1.7 12Q12 -4 22.3 12Q12 28 1.7 12Z" />
         <circle cx="12" cy="12" r="3.25" />
         {visible && <path d="M3 3l18 18" />}
       </svg>
+      <span className="pointer-events-none">{visible ? "Hide" : "Show"}</span>
     </button>
   );
 }
@@ -160,10 +162,15 @@ export function AuthForm({ mode, token }: AuthFormProps) {
                   </Link>
                 )}
               </div>
-              <div className="relative">
+              <div className={password
+                ? `flex rounded-xl border bg-white/85 focus-within:border-berry focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-berry ${error ? "border-red-700" : "border-[#af829a]"}`
+                : undefined}>
                 <input
                   name={name} id={name} required readOnly={pending}
                   type={password && visible ? "text" : type}
+                  spellCheck={password ? false : undefined}
+                  autoCorrect={password ? "off" : undefined}
+                  autoCapitalize={password ? "none" : undefined}
                   autoComplete={currentPassword ? "current-password" : autoComplete}
                   placeholder={currentPassword ? "Enter your password" : newPassword ? "Enter a new password" : placeholder}
                   aria-invalid={Boolean(error)}
@@ -172,9 +179,11 @@ export function AuthForm({ mode, token }: AuthFormProps) {
                     if (error) setErrors((current) => ({ ...current, [name]: undefined }));
                     if (message) setMessage("");
                   }}
-                  className={`min-h-13 w-full rounded-xl border border-[#af829a] bg-white/85 px-4 py-3 text-base placeholder:text-[#795a6d] focus:border-berry focus:outline-2 focus:outline-offset-1 aria-invalid:border-red-700 lg:min-h-14 lg:text-lg ${password ? "pr-14" : ""}`}
+                  className={`min-h-13 min-w-0 rounded-xl py-3 text-base placeholder:text-[#795a6d] lg:min-h-14 lg:text-lg ${password
+                    ? "flex-1 bg-transparent pr-1 pl-4 focus:outline-none"
+                    : "w-full border border-[#af829a] bg-white/85 px-4 focus:border-berry focus:outline-2 focus:outline-offset-1 aria-invalid:border-red-700"}`}
                 />
-                {password && <PasswordToggle visible={visible} toggle={() => setVisible(!visible)} />}
+                {password && <PasswordToggle visible={visible} toggle={() => setVisible((shown) => !shown)} />}
               </div>
               {error ? (
                 <p id={name + "-error"} className="mt-1.5 text-sm text-red-800">{error}</p>
