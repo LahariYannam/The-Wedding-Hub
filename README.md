@@ -70,7 +70,7 @@ can interrupt access even if the connection string has stayed the same.
    a unique test password of 15–128 characters. No verification email is sent.
 2. Refresh [My account](http://127.0.0.1:3000/account) to verify your session.
    The homepage now offers **My account** and **Sign out**. The sample
-   plan remains a demo. Wedding setup will arrive in Feature 03.
+   plan remains a demo. Your account shows wedding setup or your saved wedding.
 3. Sign out and revisit `/account`. You should land on `/login`. Try
    an incorrect password, then sign in using the original password and
    the same email in a different case.
@@ -92,6 +92,28 @@ After validation, shared fixed windows in `rate_limits` count attempts,
 including successes. Sign-up allows 60 per minute overall and 5 per
 normalized email per 15 minutes. Sign-in has separate limits of 120 and
 10 respectively. Counters use keyed digests and expire automatically.
+
+## Try wedding onboarding
+
+After sign-up or sign-in, `/account` checks the current user's membership.
+Use a fresh development account for this check. Creating a wedding saves
+it to the configured database and each user can belong to only one wedding.
+
+1. Enter both names, a calendar date and a city or location. Confirm the
+   time zone, which initially uses `Asia/Kolkata`. Choose **Continue**.
+2. Check the suggested title and preview. Edit the title, add an optional
+   description and use **Back** to check the first step. Your entries should
+   still be there when you continue. Refreshing discards an unsaved draft.
+3. Select **Create wedding**. You should see your saved details and Admin
+   role. Refresh and sign in again to confirm that setup stays complete.
+4. Check both steps on desktop and phone, including keyboard navigation,
+   empty fields and a retry after a network failure. An open second tab on
+   the same origin should also show the wedding once creation succeeds.
+
+`POST /api/wedding` saves the wedding and Admin membership in one transaction.
+The database must support transactions, as it does for sign-up. Concurrent
+submissions return one success and a conflict. `GET /api/wedding` uses the
+signed-in user's membership. The website and gallery start disabled.
 
 ## Set up password recovery
 
@@ -156,6 +178,7 @@ npm.cmd run build
 
 Run `npm.cmd run test:db` separately to check connection reuse, concurrent
 sign-up, rollback, login, session expiry, logout, membership isolation,
+concurrent wedding creation, duplicate website addresses,
 single-use reset links, delivery failure, indexes and rate limiting against
 a disposable replica set on `127.0.0.1`. This test simulates email, ignores
 your Atlas URI and needs no Resend key. Its first run downloads a

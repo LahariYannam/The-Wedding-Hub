@@ -12,6 +12,8 @@ import { POST as logout } from "../src/app/api/auth/logout/route";
 import { GET as me } from "../src/app/api/auth/me/route";
 import { POST as reset } from "../src/app/api/auth/reset-password/route";
 import { POST } from "../src/app/api/auth/signup/route";
+import { POST as createWedding, GET as getWedding } from "../src/app/api/wedding/route";
+import { Wedding, WeddingMembership } from "../src/modules/wedding/models";
 import { PasswordResetToken, Session, User } from "../src/modules/auth/models";
 import { requestPasswordReset } from "../src/modules/auth/password-recovery";
 import { authDigest, sessionUser, SESSION_COOKIE } from "../src/modules/auth/session";
@@ -39,6 +41,22 @@ function authRequest(action: "login" | "logout" | "me" | "reset-password", token
       Cookie: token ? SESSION_COOKIE + "=" + token : "",
     },
     body: JSON.stringify(payload),
+  });
+}
+
+const weddingDetails = {
+  brideName: "Ananya", groomName: "Aarav", weddingDate: "2028-02-29",
+  timeZone: "Asia/Kolkata", location: { city: "Hyderabad" },
+};
+
+function weddingRequest(token?: string, body?: unknown, origin = "http://localhost") {
+  return new NextRequest("http://localhost/api/wedding", {
+    method: body ? "POST" : "GET",
+    headers: {
+      Host: "localhost", Origin: origin, "Content-Type": "application/json",
+      Cookie: token ? SESSION_COOKIE + "=" + token : "",
+    },
+    body: JSON.stringify(body),
   });
 }
 
@@ -197,6 +215,79 @@ test("authentication storage in a disposable, loopback-only MongoDB", async (t) 
     assert.equal((await unrelated.json()).data.wedding, null);
     await User.deleteOne({ _id: user.id });
     assert.equal((await me(authRequest("me", cookie))).status, 401);
+  });
+
+  await t.test("wedding creation requires an authenticated, same-origin request with valid details", async () => {
+    assert.equal((await createWedding(weddingRequest(undefined, weddingDetails))).status, 401);
+    assert.equal((await getWedding(weddingRequest())).status, 401);
+    const token = (await register("setup@example.com")).cookies.get(SESSION_COOKIE)!.value;
+    assert.equal((await createWedding(weddingRequest(token, weddingDetails, "https://other.example"))).status, 403);
+    const invalid = await createWedding(weddingRequest(token, { ...weddingDetails, weddingDate: "2027-02-29" }));
+    assert.equal(invalid.status, 400);
+    assert.ok((await invalid.json()).error.details.weddingDate);
+    assert.equal((await createWedding(weddingRequest(token, { ...weddingDetails, role: "MANAGER" }))).status, 400);
+    assert.equal((await getWedding(weddingRequest(token))).status, 404);
+  });
+
+  await t.test("two tabs create just one wedding and Admin, visible only to its member after login", async () => {
+    const email = "creator@example.com";
+    const signup = await register(email);
+    const { data: { user } } = await signup.json();
+    const token = signup.cookies.get(SESSION_COOKIE)!.value;
+    const before = await Wedding.countDocuments();
+    const input = { ...weddingDetails, title: "Our day", description: "Only our team sees this." };
+    const submissions = await Promise.all([createWedding(weddingRequest(token, input)), createWedding(weddingRequest(token, input))]);
+    const [created, conflict] = submissions.sort((a, b) => a.status - b.status);
+    assert.equal(created.status, 201);
+    assert.equal(conflict.status, 409);
+    assert.equal((await conflict.json()).error.code, "ALREADY_HAS_WEDDING");
+    assert.equal(await Wedding.countDocuments(), before + 1);
+    assert.equal(await WeddingMembership.countDocuments({ userId: user.id }), 1);
+    const { data } = await created.json();
+    assert.equal(data.website.slug, "ananya-aarav-29022028");
+    assert.deepEqual(Object.keys(data).sort(), ["brideName", "groomName", "id", "website", "weddingDate"]);
+    const wedding = await Wedding.findById(data.id).select("+gallery.tokenHash").orFail();
+    assert.equal(wedding.createdByUserId.toString(), user.id);
+    assert.match(wedding.gallery!.tokenHash, /^[0-9a-f]{64}$/);
+    const loggedIn = await login(authRequest("login", undefined, { email, password: registration.password }));
+    assert.equal((await loggedIn.json()).data.hasWedding, true);
+    const fresh = loggedIn.cookies.get(SESSION_COOKIE)!.value;
+    const current = (await (await me(authRequest("me", fresh))).json()).data;
+    assert.equal(current.membership.role, "ADMIN");
+    assert.equal(current.wedding.id, data.id);
+    const read = await getWedding(weddingRequest(fresh));
+    assert.match(read.headers.get("cache-control")!, /no-store/);
+    const saved = (await read.json()).data;
+    assert.equal(saved.description, input.description);
+    assert.equal(saved.weddingDate, input.weddingDate);
+    assert.deepEqual(saved.location, input.location);
+    assert.equal(saved.website.isPublished, false);
+    assert.deepEqual(saved.gallery, { isEnabled: false, guestUploadsEnabled: false });
+    assert.doesNotMatch(JSON.stringify(saved), /token|createdByUserId/i);
+    const other = (await register("separate@example.com")).cookies.get(SESSION_COOKIE)!.value;
+    assert.equal((await getWedding(weddingRequest(other))).status, 404);
+    const separate = await createWedding(weddingRequest(other, weddingDetails));
+    assert.equal(separate.status, 201);
+    const second = (await separate.json()).data;
+    assert.notEqual(second.id, data.id);
+    assert.equal(second.website.slug, data.website.slug + "-2");
+    assert.doesNotMatch(await (await getWedding(weddingRequest(other))).text(), /Only our team sees this/);
+    assert.equal((await createWedding(weddingRequest(fresh, { ...input, groomName: "Someone else" }))).status, 409);
+    assert.equal(await Wedding.countDocuments(), before + 2);
+  });
+
+  await t.test("a failed Admin insert leaves no inaccessible wedding and the user can retry", async (t) => {
+    const token = (await register("retry@example.com")).cookies.get(SESSION_COOKIE)!.value;
+    const details = { ...weddingDetails, groomName: "Ravi" };
+    const before = await Wedding.countDocuments();
+    t.mock.method(console, "error", () => {});
+    const fail = t.mock.method(WeddingMembership.prototype, "save", async () => { throw new Error("private test failure"); });
+    const failed = await createWedding(weddingRequest(token, details));
+    assert.equal(failed.status, 500);
+    assert.doesNotMatch(await failed.text(), /private test failure/);
+    assert.equal(await Wedding.countDocuments(), before);
+    fail.mock.restore();
+    assert.equal((await createWedding(weddingRequest(token, details))).status, 201);
   });
 
   await t.test("credential failures are indistinguishable and limited independently from signup", async (t) => {

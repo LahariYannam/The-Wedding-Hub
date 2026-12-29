@@ -4,7 +4,7 @@ import { Types } from "mongoose";
 import { connectMongoDB } from "@/server/db/mongodb";
 
 type Membership = { userId: Types.ObjectId; weddingId: Types.ObjectId; role: "ADMIN" | "MANAGER" };
-type Wedding = { brideName: string; groomName: string; weddingDate: string };
+type Wedding = { brideName: string; groomName: string; weddingDate: string; deletedAt?: Date | null };
 
 // Read only the fields described by /api/auth/me, using the authenticated user's ID.
 export async function membershipFor(userId: string) {
@@ -18,7 +18,7 @@ export async function membershipFor(userId: string) {
   if (!member || !(member.weddingId instanceof Types.ObjectId)) return none;
 
   const wedding = await db.collection<Wedding>("weddings").findOne(
-    { _id: member.weddingId },
+    { _id: member.weddingId, deletedAt: null },
     { projection: { brideName: 1, groomName: 1, weddingDate: 1 } },
   );
   if (!wedding) return none;

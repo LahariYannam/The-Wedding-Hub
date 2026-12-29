@@ -1,10 +1,10 @@
 # The Wedding Hub project status
 
-Last updated 2026-12-28 · Branch `dev` · Phase 1 — Foundation
+Last updated 2026-12-29 · Branch `dev` · Phase 1 — Foundation
 
-Feature 02 is complete for local development. Account creation and sessions
-passed against Atlas. A real Resend email, password reset and new sign-in
-passed with a disposable account. Next, plan Feature 03, wedding creation.
+Feature 03 implements wedding onboarding at `/account`. Users with a
+wedding see their saved details there. Review the responsive layout and
+keyboard flow before moving on to Feature 04, the wedding dashboard.
 
 ## Feature tracker
 
@@ -13,14 +13,14 @@ passed with a disposable account. Next, plan Feature 03, wedding creation.
 | 00 | Project scaffold | Complete | Next.js App Router, TypeScript, Tailwind CSS and npm scripts (`7836b0a`) |
 | 01 | Public homepage | Complete | Responsive homepage at `/` with interactive samples (`af59f5a`) |
 | 02 | Authentication | Complete | Chrome and Atlas account checks passed. Real email recovery verified on an isolated test account |
-| 03 | Wedding creation | Planned | Set up a wedding and its details |
+| 03 | Wedding onboarding | Implemented, browser review pending | Two-step setup, preview, wedding creation and first Admin membership |
 | 04 | Wedding dashboard | Planned | Show the signed-in team's wedding data |
 | 05 | Wedding members | Planned | Invite the planning team and manage roles |
 | 06 | Events | Planned | Manage the wedding schedule and venues |
 | 07 | Tasks | Planned | Assign work and track completion |
 | 08 | Guests and RSVPs | Planned | Manage invitations, household replies and reminders |
 
-The sequence after Feature 02 is proposed. [PRD section 16](PRD.md#16-product-release-strategy)
+The sequence after Feature 03 is proposed. [PRD section 16](PRD.md#16-product-release-strategy)
 covers the full roadmap, including expenses, vendors, wedding websites,
 livestreams, galleries and production readiness.
 
@@ -33,7 +33,7 @@ livestreams, galleries and production readiness.
   and submit or edit a household RSVP. Reloading resets the samples.
 - **Start planning** opens `/signup`. The form submits to `POST /api/auth/signup`.
   The app hashes the password with Argon2id and creates an account and a
-  seven-day session together. Wedding setup is planned for Feature 03.
+  seven-day session together.
 - **Sign in** opens `/login`. Both sign-up and sign-in lead to `/account`.
   Signed-in visitors see **My account** and **Sign out** on the homepage.
   Signing out revokes the current session and clears its cookie. Other tabs
@@ -48,6 +48,13 @@ livestreams, galleries and production readiness.
   or explicitly sign out and continue.
 - `GET /api/auth/me` returns the current user and their own wedding and
   membership when present. The homepage plan remains a sample.
+- On `/account`, users without a wedding enter both names, date, location
+  and time zone. They can preview the details, customize the suggested
+  title and add a description. Back keeps their entries within the form.
+- `POST /api/wedding` creates one wedding and its Admin membership together.
+  `GET /api/wedding` returns the signed-in member's wedding. Returning
+  members see the saved details. Cover uploads, editing, invitations and
+  the planning dashboard remain future work.
 - Shared Zod schemas cover sign-up, login and password recovery. New passwords
   allow 15–128 Unicode characters including spaces. Email comparisons ignore
   surrounding whitespace and case while preserving the original spelling.
@@ -58,6 +65,25 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
+- On December 29, lint, type checking, the production build, 23 unit tests
+  and 15 integration tests passed. Two concurrent creates produced one
+  wedding. A failed membership insert rolled back and a retry succeeded.
+  Local HTTP checks against the production build verified sign-up, the
+  onboarding form, saved details, returning sign-in and a separate account
+  using a disposable database. A simulated form check covered Back, preview
+  changes and retries after a failed save.
+- The [onboarding walkthrough](../README.md#try-wedding-onboarding) covers
+  both steps. Browser access was unavailable to verify the new desktop and
+  phone layouts, keyboard focus and cross-tab refresh visually.
+- The December 29 development Atlas ping failed. A retry discovered three
+  hosts but failed during TLS setup. Check the cluster and the current IP
+  access entry, then run `npm.cmd run db:check` before testing with Atlas.
+  No development accounts or network settings were changed.
+- API design sections 17 and 108 require a stable gallery link. Database
+  design sections 19 and 20 specify hash-only storage. Onboarding derives
+  the token from the wedding ID and `AUTH_SECRET` with a gallery-specific
+  label, stores only its digest and keeps sharing off. Before enabling
+  sharing, plan key rotation so existing links survive a secret change.
 - On December 28, lint, type checking, the production build, 20 unit tests
   and 12 integration tests passed. Tests cover database outages on all six
   auth endpoints and a password reset while a different user is signed in.
