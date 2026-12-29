@@ -9,6 +9,7 @@
     "db:check": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/check-db.ts",
     "test": "node --conditions=react-server --import tsx --test \"src/**/*.test.ts\"",
     "test:db": "node --conditions=react-server --import tsx --test tests/auth-db.integration.ts",
+    "test:onboarding": "node --env-file-if-exists=.env.local --import tsx --test tests/onboarding.browser.ts",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit"
   },
@@ -29,6 +30,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "mongodb-memory-server-core": "12.1.0",
+    "playwright-core": "1.66.1",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.16",
     "typescript": "^5"

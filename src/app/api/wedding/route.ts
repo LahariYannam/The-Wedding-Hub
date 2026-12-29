@@ -24,6 +24,13 @@ export async function POST(request: NextRequest) {
     const user = await sessionUser(request.cookies.get(SESSION_COOKIE)?.value);
     if (!user) return signedOut();
 
+    // A stale tab may still hold a draft for the previous signed-in user.
+    // This header can only reject a save. Ownership always comes from the session.
+    const expectedUser = request.headers.get("X-Expected-User-Id");
+    if (expectedUser !== null && expectedUser !== user.id) {
+      return apiError(409, "ACCOUNT_CHANGED", "The signed-in account changed. Reload your wedding details.");
+    }
+
     const result = weddingSchema.safeParse(await readJson(request, 16_384));
     if (!result.success) {
       return apiError(400, "VALIDATION_ERROR", "Invalid request data", fieldErrors(result.error));

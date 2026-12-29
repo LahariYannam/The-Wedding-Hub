@@ -118,6 +118,13 @@ The database must support transactions, as it does for sign-up. Concurrent
 submissions return one success and a conflict. `GET /api/wedding` uses the
 signed-in user's membership. The website and gallery start disabled.
 
+The form sends the account ID it opened with in `X-Expected-User-Id`.
+If the browser has switched accounts, the server responds with HTTP 409
+(`ACCOUNT_CHANGED`) and the page reloads the current account. The server
+always takes the wedding owner from the authenticated session.
+If a save takes over 30 seconds, the form keeps the draft and offers a retry.
+A retry after a successful save displays the existing wedding.
+
 ## Set up password recovery
 
 Keep the database and authentication settings in `.env.local`. Add the three
@@ -187,6 +194,22 @@ a disposable replica set on `127.0.0.1`. This test simulates email, ignores
 your Atlas URI and needs no Resend key. Its first run downloads a
 MongoDB binary (about 900 MB on Windows), which can take several minutes.
 Subsequent runs use the cache.
+
+To run the onboarding checks in Chrome, stop the local dev server first.
+Use a loopback address such as `http://127.0.0.1:3000` for
+`NEXT_PUBLIC_APP_URL` and keep it the same for both commands.
+
+```powershell
+npm.cmd run build
+npm.cmd run test:onboarding
+```
+
+This requires Google Chrome and uses the same cached MongoDB binary as
+`test:db`. The test starts the production build on the local port with a
+disposable database, a fresh authentication key and isolated browser profiles.
+It checks both form steps, keyboard navigation, validation, retry after a
+failed or interrupted save, account changes, two tabs and returning sign-in.
+If the port is in use the test stops before submitting any forms.
 
 Check the homepage at desktop and phone widths. At 320px wide, increase the
 browser's default font size to 24px and 32px. Sign in and the menu button

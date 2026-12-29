@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { sessionChanged } from "@/modules/auth/session-sync";
 import { Arrow } from "@/modules/homepage/brand";
 import { WeddingPreview } from "./preview";
@@ -14,7 +14,7 @@ const initial = {
 
 type Field = keyof typeof initial;
 
-export function Onboarding({ zones }: { zones: string[] }) {
+export function Onboarding({ userId, zones }: { userId: string; zones: string[] }) {
   const [values, setValues] = useState(initial);
   const [review, setReview] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -26,6 +26,14 @@ export function Onboarding({ zones }: { zones: string[] }) {
   const suggested = brideName.trim() + " & " + groomName.trim();
   const title = values.title ?? suggested;
 
+  // Wait until React has rendered the field errors or the retry message.
+  useEffect(() => {
+    if (!message) return;
+    const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const alert = form.current?.querySelector<HTMLElement>('[role="alert"]');
+    (invalid ?? alert)?.focus();
+  }, [errors, message]);
+
   function changeStep(next: boolean) {
     setReview(next);
     setErrors({});
@@ -36,7 +44,6 @@ export function Onboarding({ zones }: { zones: string[] }) {
   function showErrors(fields: Record<string, string>) {
     setErrors(fields);
     setMessage("Please check the highlighted fields.");
-    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -58,16 +65,21 @@ export function Onboarding({ zones }: { zones: string[] }) {
     setSaving(true);
     try {
       const response = await fetch("/api/wedding", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(result.data),
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Expected-User-Id": userId },
+        body: JSON.stringify(result.data),
+        signal: AbortSignal.timeout(30_000),
       });
-      // A retry after a lost response or a second tab can find the wedding already saved.
+      // Re-read the active account after a save, a lost response or an account switch.
       if (response.status === 201 || response.status === 409) return sessionChanged("/account");
       if (response.status === 401) return sessionChanged("/login");
       setMessage(response.status === 503
         ? "Wedding setup is temporarily unavailable. Please try again in a few minutes."
         : "We couldn’t save your wedding. Please try again.");
-    } catch {
-      setMessage("Check your connection and try again. Your details are still here.");
+    } catch (error) {
+      setMessage(error instanceof DOMException && error.name === "TimeoutError"
+        ? "We couldn’t confirm the save. Try again to check for your wedding."
+        : "Check your connection and try again. Your details are still here.");
     }
     setSaving(false);
   }
@@ -111,8 +123,8 @@ export function Onboarding({ zones }: { zones: string[] }) {
     <form ref={form} method="post" className={styles.columns} onSubmit={submit} noValidate autoComplete="off">
       <div className="min-w-0">
         <div className="flex items-center gap-4">
-          <span className="eyebrow">Step {review ? "2" : "1"} of 2</span>
-          <span aria-hidden="true" className="flex gap-1.5">
+          <span className="eyebrow shrink-0">Step {review ? "2" : "1"} of 2</span>
+          <span aria-hidden="true" className="flex min-w-0 gap-1.5">
             <span className="h-1 w-12 rounded-full bg-berry" />
             <span className={`h-1 w-12 rounded-full ${review ? "bg-berry" : "bg-rule"}`} />
           </span>
@@ -148,10 +160,10 @@ export function Onboarding({ zones }: { zones: string[] }) {
       </div>
       <div className={review ? styles.art : styles.desktopArt}>
         <WeddingPreview brideName={brideName.trim()} groomName={groomName.trim()}
-          title={title} date={weddingDate} city={city.trim()} />
+          title={values.title} date={weddingDate} city={city.trim()} />
       </div>
       <div className="min-w-0">
-        {message && <p role="alert" className="mb-4 rounded-xl bg-red-100 p-4 text-red-800">{message}</p>}
+        {message && <p role="alert" tabIndex={-1} className="mb-4 rounded-xl bg-red-100 p-4 text-red-800">{message}</p>}
         <div className="flex flex-wrap items-center gap-4">
           {review && (
             <button type="button" disabled={saving} className="inline-flex min-h-12 items-center gap-2 font-semibold text-wine hover:underline"

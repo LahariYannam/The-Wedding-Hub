@@ -41,7 +41,7 @@
   width: 100%;
   min-width: 0;
   min-height: 3.25rem;
-  padding: .8rem 1rem;
+  padding: .8rem min(1rem, 4vw);
   background: white;
   border: 1px solid #c79eac;
   border-radius: .875rem;

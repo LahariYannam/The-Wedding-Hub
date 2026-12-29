@@ -65,7 +65,7 @@ export default async function AccountPage() {
             />
           </div>
         ) : (
-          <Onboarding key={user.id} zones={zones} />
+          <Onboarding key={user.id} userId={user.id} zones={zones} />
         )}
       </main>
     </>

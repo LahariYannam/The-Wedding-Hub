@@ -2,9 +2,9 @@
 
 Last updated 2026-12-29 · Branch `dev` · Phase 1 — Foundation
 
-Feature 03 implements wedding onboarding at `/account`. Users with a
-wedding see their saved details there. Review the responsive layout and
-keyboard flow before moving on to Feature 04, the wedding dashboard.
+Feature 03 is complete. Users create their wedding at `/account` and see
+their saved details when they return. Next, plan Feature 04, the wedding
+dashboard, using the signed-in member’s wedding data.
 
 ## Feature tracker
 
@@ -13,7 +13,7 @@ keyboard flow before moving on to Feature 04, the wedding dashboard.
 | 00 | Project scaffold | Complete | Next.js App Router, TypeScript, Tailwind CSS and npm scripts (`7836b0a`) |
 | 01 | Public homepage | Complete | Responsive homepage at `/` with interactive samples (`af59f5a`) |
 | 02 | Authentication | Complete | Chrome and Atlas account checks passed. Real email recovery verified on an isolated test account |
-| 03 | Wedding onboarding | Implemented, browser review pending | Two-step setup, preview, wedding creation and first Admin membership |
+| 03 | Wedding onboarding | Complete | Two-step setup, preview, wedding creation and first Admin membership |
 | 04 | Wedding dashboard | Planned | Show the signed-in team's wedding data |
 | 05 | Wedding members | Planned | Invite the planning team and manage roles |
 | 06 | Events | Planned | Manage the wedding schedule and venues |
@@ -51,6 +51,8 @@ livestreams, galleries and production readiness.
 - On `/account`, users without a wedding enter both names, date, location
   and time zone. They can preview the details, customize the suggested
   title and add a description. Back keeps their entries within the form.
+  A failed or timed-out save allows a retry. A stale form cannot save a
+  draft to a different account after a browser session change.
 - `POST /api/wedding` creates one wedding and its Admin membership together.
   `GET /api/wedding` returns the signed-in member's wedding. Returning
   members see the saved details. Cover uploads, editing, invitations and
@@ -65,6 +67,19 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
+- On December 29, Chrome and development Atlas verified sign-up, both
+  onboarding steps, the saved wedding and Admin membership, a second tab,
+  reload, sign-out and returning sign-in. The temporary account, wedding,
+  membership and sessions were removed and their removal verified.
+  All three views fit eight widths from 320px to 1440px. Additional checks
+  covered doubled text, maximum-length entries and keyboard focus after
+  a 30-second timeout. Retrying the save succeeded.
+- All six [Chrome onboarding scenarios](../README.md#verify-changes)
+  passed with a disposable MongoDB replica set. They cover keyboard validation, Back,
+  preview, multilingual names, date preservation, lost responses, outages,
+  session changes and two tabs. Lint, type checking, production build,
+  28 unit tests and 17 database integration checks passed. Phone checks
+  used Chrome emulation. Physical devices, Safari and Firefox remain unverified.
 - On December 29, Next.js blocked development resources on the configured
   `127.0.0.1` address. Adding that address to `allowedDevOrigins` restored
   script requests and the development WebSocket. The user confirmed
@@ -72,7 +87,7 @@ livestreams, galleries and production readiness.
   reset pages each loaded all 21 scripts with the local Origin header.
   Foreign sign-in and sign-up requests still returned 403. The development
   Atlas ping, lint, type checking, production build, 26 unit tests and 15
-  integration tests passed. Phone layout checks remain open.
+  integration tests passed.
 - On December 29, the password field on sign-in, sign-up and reset gained
   a dedicated **Show** / **Hide** button beside the input. Lint, type
   checking, the production build, 25 unit tests and 15 integration tests
@@ -96,8 +111,7 @@ livestreams, galleries and production readiness.
   using a disposable database. A simulated form check covered Back, preview
   changes and retries after a failed save.
 - The [onboarding walkthrough](../README.md#try-wedding-onboarding) covers
-  both steps. Browser access was unavailable to verify the new desktop and
-  phone layouts, keyboard focus and cross-tab refresh visually.
+  both steps and what to expect after saving.
 - On December 29, the development Atlas connection recovered after the IP
   access list check. `npm.cmd run db:check` passed. The running app also
   queried the sessions collection through `GET /api/auth/me` and returned

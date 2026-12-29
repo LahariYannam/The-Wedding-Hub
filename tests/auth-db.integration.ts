@@ -229,6 +229,42 @@ test("authentication storage in a disposable, loopback-only MongoDB", async (t) 
     assert.equal((await getWedding(weddingRequest(token))).status, 404);
   });
 
+  await t.test("a stale form or revoked session cannot create a wedding for another user", async () => {
+    const signup = await register("switched@example.com");
+    const token = signup.cookies.get(SESSION_COOKIE)!.value;
+    const request = weddingRequest(token, weddingDetails);
+    request.headers.set("X-Expected-User-Id", new mongoose.Types.ObjectId().toString());
+    const stale = await createWedding(request);
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).error.code, "ACCOUNT_CHANGED");
+    assert.equal((await getWedding(weddingRequest(token))).status, 404);
+    await logout(authRequest("logout", token));
+    assert.equal((await createWedding(weddingRequest(token, weddingDetails))).status, 401);
+    assert.equal((await getWedding(weddingRequest(token))).status, 401);
+  });
+
+  await t.test("non-JSON, malformed and oversized wedding submissions leave the account ready to retry", async () => {
+    const signup = await register("payload@example.com");
+    const token = signup.cookies.get(SESSION_COOKIE)!.value;
+    const { data: { user } } = await signup.json();
+    const body = JSON.stringify(weddingDetails);
+    for (const [contentType, raw] of [
+      ["text/plain", body], ["application/json", "{"], ["application/json", " ".repeat(16_384) + body],
+    ]) {
+      const { url, headers } = weddingRequest(token);
+      headers.set("Content-Type", contentType);
+      const response = await createWedding(new NextRequest(url, { method: "POST", headers, body: raw }));
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error.code, "VALIDATION_ERROR");
+    }
+    assert.equal((await getWedding(weddingRequest(token))).status, 404);
+    const retry = weddingRequest(token, { ...weddingDetails, brideName: "రాధ", groomName: "జయ్" });
+    retry.headers.set("X-Expected-User-Id", user.id);
+    const created = await createWedding(retry);
+    assert.equal(created.status, 201);
+    assert.equal((await created.json()).data.website.slug, "wedding-29022028");
+  });
+
   await t.test("two tabs create just one wedding and Admin, visible only to its member after login", async () => {
     const email = "creator@example.com";
     const signup = await register(email);

@@ -33,3 +33,29 @@ test("wedding input rejects untrusted ownership, oversized fields and invalid co
     assert.equal(weddingSchema.safeParse({ ...details, ...extra }).success, false);
   }
 });
+
+test("boundary lengths allow a suggested title even with two maximum-length names", () => {
+  const name = "A".repeat(120);
+  const valid = {
+    ...details, brideName: name, groomName: name, title: name + " & " + name,
+    description: "x".repeat(1000), location: { city: name, latitude: -90, longitude: 180 },
+  };
+  assert.ok(weddingSchema.safeParse(valid).success);
+  assert.ok(weddingSchema.safeParse({ ...valid, title: "x".repeat(250) }).success);
+  for (const extra of [
+    { brideName: name + "x" }, { groomName: name + "x" }, { location: { city: name + "x" } },
+    { title: "x".repeat(251) }, { location: { city: "Goa", longitude: -181 } },
+  ]) {
+    assert.equal(weddingSchema.safeParse({ ...valid, ...extra }).success, false);
+  }
+});
+
+test("dates are calendar days and time zones cannot be raw UTC offsets", () => {
+  for (const weddingDate of ["0000-01-01", "2028-04-31", "2028-13-01", "2028-1-01", "2100-02-29"]) {
+    assert.equal(weddingSchema.safeParse({ ...details, weddingDate }).success, false);
+  }
+  for (const timeZone of ["", "+05:30", "UTC+5", "Asia/Kolkata "]) {
+    assert.equal(weddingSchema.safeParse({ ...details, timeZone }).success, false);
+  }
+  assert.ok(weddingSchema.safeParse({ ...details, timeZone: "UTC" }).success);
+});
