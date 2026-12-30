@@ -18,53 +18,71 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open [The Wedding Hub](http://127.0.0.1:3000). Use the exact address in
-`NEXT_PUBLIC_APP_URL` when configured. In development, opening the homepage,
-account or authentication pages on the other local HTTP address (`localhost`
-or `127.0.0.1`) on the same port redirects to the configured address.
-Refresh older tabs before signing in. API requests still require the exact
-origin. If the port changes, update your local setting and restart Next.js.
-Press Ctrl+C to stop the server. On macOS or Linux, use `npm` in place of
+Open [The Wedding Hub](http://127.0.0.1:3000). The first run may download
+the MongoDB binary. Start with **Create account** using test details.
+Local accounts and weddings are separate from Atlas and survive restarts.
+Press Ctrl+C to stop both servers. On macOS or Linux, use `npm` in place of
 `npm.cmd`.
 
 ## Connect a development database
 
+| Command | Purpose |
+| --- | --- |
+| `npm.cmd run dev` | Start a private local MongoDB replica set, then Next.js |
+| `npm.cmd run db:check` | Ping that local database from a second terminal while dev is running |
+| `npm.cmd run dev:atlas` | Start Next.js with the separate development Atlas settings in `.env.local` |
+| `npm.cmd run db:check:atlas` | Ping the database configured in `.env.local` |
+
+### Local development
+
+The default command uses the project's existing MongoDB binary manager.
+It runs a single authenticated WiredTiger replica member on
+`127.0.0.1:27018` for signup, password recovery and wedding transactions.
+The application user has read/write access only to `the-wedding-hub-local`.
+A separate session key is generated on first use. No Atlas account or IP
+access entry is needed for local development. Email delivery still needs
+Resend and internet access.
+
+Keep the entire private data directory together, including its keys.
+On Windows it is `%LOCALAPPDATA%\The-Wedding-Hub`. On other systems it is
+`~/.the-wedding-hub`. It lives outside Git and persists across dependency
+installs and builds. Do not share the files or commit them. To back up
+local test data, stop the app first and protect the copy like the original.
+
+The launcher supplies the local URI and signing key to the dev process.
+It leaves `.env.local` unchanged and stops if local startup fails. If
+port 27018 is busy, check for an existing dev terminal. If a connection
+check fails, check that the terminal shows the database is ready.
+Use `npm.cmd run test:local` to verify persistence, permissions and port
+handling with a separate temporary directory.
+
+### Optional Atlas development
+
+Stop the local dev server before switching. Keep production separate.
+The production build and `npm.cmd start` use their configured environment
+and never start the development database.
+
 1. In your [Atlas project](https://www.mongodb.com/docs/atlas/driver-connection/),
-   allow your current IP and give a database user read/write access to
-   your development database only (for example, `the-wedding-hub-dev`).
-   Use a separate database for production.
+   allow only your current IP and give a user read/write access to a
+   development database such as `the-wedding-hub-dev`.
 2. If the project root has no `.env.local`, copy [.env.example](.env.example)
-   to `.env.local`. Git ignores `.env.local`. Keep real credentials out of
-   `.env.example`, browser code and chat.
-3. Choose **Connect → Drivers** in Atlas. Paste the connection string after
-   `MONGODB_URI=` in `.env.local`. Supply the database user's credentials,
-   percent-encode special characters in them, and put your database name
-   between the host's slash and the question mark.
-4. Run `npm.cmd run db:check` to connect and ping the database. The command
-   closes its connection without creating accounts or collections. Restart
-   the dev server after changing the URI.
-5. For authentication, set `AUTH_SECRET` in `.env.local` to a private, random
-   32-byte hex key. Generate a key once per environment, only if missing,
-   using the command below. Keep the same key across server instances.
-   Replacing it invalidates existing sessions and reset links. Restart the dev server after setup.
+   to `.env.local`. Git ignores it. Keep real credentials out of Git and chat.
+3. Choose **Connect → Drivers** in Atlas and set `MONGODB_URI`. Encode
+   special characters in the database credentials. Include the database
+   name before the query string.
+4. Set `AUTH_SECRET` to a private 32-byte hex key. Keep it stable and
+   separate from production. Use the exact local address in
+   `NEXT_PUBLIC_APP_URL`, normally `http://127.0.0.1:3000`.
+5. Run `npm.cmd run db:check:atlas`, then `npm.cmd run dev:atlas`.
+   If Atlas is unreachable, check the cluster and **Database & Network
+   Access → IP Access List**. A [temporary IP entry](https://www.mongodb.com/docs/atlas/security/ip-access-list/)
+   can expire. API writes still require the configured origin.
+
+Generate a new Atlas development signing key only if it is missing.
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
-
-The app uses [one shared Mongoose connection](src/server/db/mongodb.ts) per
-server process. The [authentication models](src/modules/auth/models.ts) define
-users, sessions and password reset tokens. Sign-up, sign-in and password
-changes use transactions and require a replica set such as Atlas.
-
-If sign-up is temporarily unavailable, run `npm.cmd run db:check` first.
-If no server is reachable, check that the development cluster is running.
-In its Atlas project, open **Security → Database & Network Access → IP Access List**.
-If your current IP is missing, use **Add IP Address → Add My Current IP Address**
-and choose a [temporary entry](https://www.mongodb.com/docs/atlas/security/ip-access-list/).
-Allow only your current address. Wait for **Active**, run the check again
-and retry sign-up once the ping succeeds. An IP change or an expired entry
-can interrupt access even if the connection string has stayed the same.
 
 ## Try sign-up, sign-in and sign-out
 

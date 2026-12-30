@@ -29,6 +29,9 @@ export async function connectMongoDB() {
       .catch((error: unknown) => {
         // Driver errors may include credentials or host details.
         if (error instanceof mongoose.Error.MongooseServerSelectionError) {
+          if (uri.startsWith("mongodb://") && uri.includes("@127.0.0.1:27018/")) {
+            throw new DatabaseConnectionError("Local MongoDB is unavailable. Restart npm run dev.");
+          }
           throw new DatabaseConnectionError(
             "No MongoDB server was reachable. For Atlas, check the cluster status and confirm your current IP is active in the project's IP Access List.",
           );

@@ -2,8 +2,8 @@
 
 Last updated 2026-12-30 · Branch `dev` · Phase 1 — Foundation
 
-Features 03 and 03.1 are complete. Members can create a wedding and edit
-saved details at `/account`. Next, plan Feature 04, the wedding dashboard,
+Features 03 and 03.1 are complete. Development now uses a persistent
+local database by default. Next, plan Feature 04, the wedding dashboard,
 using the signed-in member’s wedding data.
 
 ## Feature tracker
@@ -27,6 +27,11 @@ livestreams, galleries and production readiness.
 
 ## What works today
 
+- [Local development](../README.md#connect-a-development-database) starts
+  Next.js and an authenticated, single-member MongoDB replica set together
+  with `npm run dev`. Data and keys persist outside the repository.
+  Create a separate local account. `npm run dev:atlas` still uses the
+  development Atlas environment. Production configuration is unchanged.
 - The homepage includes navigation, a hero and sample dashboard, planning
   steps, feature highlights, a guest invitation, FAQs, a final call to action
   and a footer.
@@ -74,12 +79,15 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
-- On December 30, the local app opened the sign-in page, but the
-  development Atlas ping failed twice. The retry reported a TLS alert
-  before authentication. The cause is unconfirmed. Check the cluster and
-  current IP access in Atlas, then rerun `npm.cmd run db:check` before
-  trying the editor with an existing account. See the
-  [development database checks](../README.md#connect-a-development-database).
+- On December 30, Chrome verified local sign-up, wedding creation,
+  Admin membership, editing, sign-out and returning sign-in after a
+  full restart. The saved edit survived. Temporary records were removed.
+  Both the local and Atlas pings passed. Atlas access had failed earlier
+  with a TLS alert and is now optional for development.
+  Lint, type checking, the production build, 30 unit tests and 20 database
+  integration checks passed. `npm run test:local` exercises authentication,
+  restricted access, transactions, port conflicts and persistence in a
+  separate temporary directory.
 - On December 30, lint, type checking, the production build, 30 unit
   tests, 20 database checks and nine Chrome scenarios passed. The editing
   checks used a disposable MongoDB replica set. They covered both roles,

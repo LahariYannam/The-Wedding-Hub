@@ -3,12 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --import tsx scripts/dev.ts",
+    "dev:atlas": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
-    "db:check": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/check-db.ts",
+    "db:check": "node --conditions=react-server --import tsx scripts/check-db.ts --local",
+    "db:check:atlas": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/check-db.ts",
     "test": "node --conditions=react-server --import tsx --test \"src/**/*.test.ts\"",
     "test:db": "node --conditions=react-server --import tsx --test tests/auth-db.integration.ts",
+    "test:local": "node --import tsx --test tests/local-mongo.integration.ts",
     "test:onboarding": "node --env-file-if-exists=.env.local --import tsx --test tests/onboarding.browser.ts",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit"
