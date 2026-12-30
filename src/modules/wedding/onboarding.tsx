@@ -3,16 +3,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { sessionChanged } from "@/modules/auth/session-sync";
 import { Arrow } from "@/modules/homepage/brand";
+import { WeddingFields, type WeddingDraft } from "./wedding-fields";
 import { WeddingPreview } from "./preview";
 import { detailsSchema, fieldErrors, weddingSchema } from "./validation";
 import styles from "./wedding.module.css";
 
-const initial = {
+const initial: WeddingDraft = {
   brideName: "", groomName: "", weddingDate: "", city: "", timeZone: "Asia/Kolkata",
-  title: undefined as string | undefined, description: "",
+  description: "",
 };
-
-type Field = keyof typeof initial;
 
 export function Onboarding({ userId, zones }: { userId: string; zones: string[] }) {
   const [values, setValues] = useState(initial);
@@ -84,41 +83,6 @@ export function Onboarding({ userId, zones }: { userId: string; zones: string[] 
     setSaving(false);
   }
 
-  function field(name: Field, label: string, placeholder = "", optional = false) {
-    const error = errors[name === "city" ? "location.city" : name];
-    const control = {
-      id: name, name, required: !optional, disabled: saving,
-      value: name === "title" ? title : values[name],
-      "aria-invalid": Boolean(error),
-      "aria-describedby": error ? name + "-error" : undefined,
-      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-        setValues({ ...values, [name]: event.target.value });
-        if (error) {
-          setErrors({ ...errors, [name === "city" ? "location.city" : name]: "" });
-          setMessage("");
-        }
-      },
-    };
-    return (
-      <div className={styles.field}>
-        <label htmlFor={name}>{label}{optional && <span> (optional)</span>}</label>
-        {name === "description" ? (
-          <textarea {...control} maxLength={1000} rows={4} placeholder={placeholder} />
-        ) : name === "timeZone" ? (
-          <select {...control}>
-            {zones.map((zone) => <option key={zone} value={zone}>
-              {zone === "Asia/Kolkata" ? "India (Asia/Kolkata)" : zone.replaceAll("_", " ")}
-            </option>)}
-          </select>
-        ) : (
-          <input {...control} type={name === "weddingDate" ? "date" : "text"}
-            placeholder={placeholder} maxLength={name === "title" ? 250 : 120} />
-        )}
-        {error && <p id={name + "-error"} className="text-sm text-red-800">{error}</p>}
-      </div>
-    );
-  }
-
   return (
     <form ref={form} method="post" className={styles.columns} onSubmit={submit} noValidate autoComplete="off">
       <div className="min-w-0">
@@ -136,25 +100,21 @@ export function Onboarding({ userId, zones }: { userId: string; zones: string[] 
           {review ? "Check the preview and add a personal touch." : "Let’s start with your names, date and location."}
         </p>
         <div className="mt-7 grid gap-5" key={review ? "personalize" : "details"}>
-          {review ? (
-            <>
-              {field("title", "Wedding title", suggested, true)}
-              {field("description", "Description", "A few words about your celebration…", true)}
-              <p className="wrap-anywhere text-sm leading-6 text-muted">
-                <strong className="text-plum">{suggested}</strong><br />
-                {city.trim()} · {timeZone.replaceAll("_", " ")}
-              </p>
-            </>
-          ) : (
-            <>
-              <div className="grid gap-5 sm:grid-cols-2">
-                {field("brideName", "Bride’s name", "Enter name")}
-                {field("groomName", "Groom’s name", "Enter name")}
-              </div>
-              {field("weddingDate", "Wedding date")}
-              {field("city", "Wedding city or location", "e.g. Hyderabad, Telangana")}
-              {field("timeZone", "Wedding time zone")}
-            </>
+          <WeddingFields section={review ? "personalize" : "details"} values={values}
+            zones={zones} saving={saving} errors={errors}
+            onChange={(next, key) => {
+              setValues(next);
+              if (errors[key]) {
+                setErrors({ ...errors, [key]: "" });
+                setMessage("");
+              }
+            }}
+          />
+          {review && (
+            <p className="wrap-anywhere text-sm leading-6 text-muted">
+              <strong className="text-plum">{suggested}</strong><br />
+              {city.trim()} · {timeZone.replaceAll("_", " ")}
+            </p>
           )}
         </div>
       </div>

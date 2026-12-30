@@ -12,7 +12,7 @@ import { POST as logout } from "../src/app/api/auth/logout/route";
 import { GET as me } from "../src/app/api/auth/me/route";
 import { POST as reset } from "../src/app/api/auth/reset-password/route";
 import { POST } from "../src/app/api/auth/signup/route";
-import { POST as createWedding, GET as getWedding } from "../src/app/api/wedding/route";
+import { POST as createWedding, GET as getWedding, PATCH as editWedding } from "../src/app/api/wedding/route";
 import { Wedding, WeddingMembership } from "../src/modules/wedding/models";
 import { PasswordResetToken, Session, User } from "../src/modules/auth/models";
 import { requestPasswordReset } from "../src/modules/auth/password-recovery";
@@ -58,6 +58,12 @@ function weddingRequest(token?: string, body?: unknown, origin = "http://localho
     },
     body: JSON.stringify(body),
   });
+}
+
+function editRequest(token: string | undefined, body: unknown, version?: string) {
+  const { url, headers } = weddingRequest(token);
+  if (version) headers.set("X-Wedding-Version", version);
+  return new NextRequest(url, { method: "PATCH", headers, body: JSON.stringify(body) });
 }
 
 function changePassword(token: string, password = "a much newer passphrase") {
@@ -310,6 +316,93 @@ test("authentication storage in a disposable, loopback-only MongoDB", async (t) 
     assert.doesNotMatch(await (await getWedding(weddingRequest(other))).text(), /Only our team sees this/);
     assert.equal((await createWedding(weddingRequest(fresh, { ...input, groomName: "Someone else" }))).status, 409);
     assert.equal(await Wedding.countDocuments(), before + 2);
+  });
+
+  await t.test("wedding edits require a current session, same origin and membership", async () => {
+    const patch = { title: "Updated" };
+    assert.equal((await editWedding(editRequest(undefined, patch))).status, 401);
+    const token = (await register("nonmember@example.com")).cookies.get(SESSION_COOKIE)!.value;
+    assert.equal((await editWedding(editRequest(token, patch))).status, 403);
+    const wrongOrigin = editRequest(token, patch);
+    wrongOrigin.headers.set("Origin", "https://other.example");
+    assert.equal((await editWedding(wrongOrigin)).status, 403);
+    const switched = editRequest(token, patch);
+    switched.headers.set("X-Expected-User-Id", new mongoose.Types.ObjectId().toString());
+    assert.equal((await editWedding(switched)).status, 409);
+    await logout(authRequest("logout", token));
+    assert.equal((await editWedding(editRequest(token, patch))).status, 401);
+  });
+
+  await t.test("Admin and Manager edit one shared wedding without changing links, membership or private data", async () => {
+    const admin = (await register("edit-admin@example.com")).cookies.get(SESSION_COOKIE)!.value;
+    const manager = await register("edit-manager@example.com");
+    const managerToken = manager.cookies.get(SESSION_COOKIE)!.value;
+    const { data: { user } } = await manager.json();
+    const created = await createWedding(weddingRequest(admin, {
+      ...weddingDetails, title: "Old title", description: "Old description",
+      location: { city: "Pune", country: "India" },
+    }));
+    const { data } = await created.json();
+    const original = await Wedding.findById(data.id).select("+gallery.tokenHash").orFail();
+    const membership = await WeddingMembership.create({ userId: user.id, weddingId: data.id, role: "MANAGER" });
+    const count = await Wedding.countDocuments();
+    const before = await getWedding(weddingRequest(admin));
+    const version = before.headers.get("X-Wedding-Version")!;
+    assert.ok(version);
+    for (const invalid of [{}, { weddingId: data.id }, { title: "Changed", role: "ADMIN" },
+      { weddingDate: "2029-02-29" }, { location: { city: "" } }, { website: { slug: "change" } }]) {
+      const response = await editWedding(editRequest(admin, invalid));
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error.code, "VALIDATION_ERROR");
+    }
+    const update = await editWedding(editRequest(admin, {
+      brideName: "  Asha ", groomName: "Ravi", weddingDate: "2029-01-01",
+      timeZone: "UTC", location: { city: "Mumbai" },
+    }, version));
+    assert.equal(update.status, 200);
+    assert.match(update.headers.get("Cache-Control")!, /no-store/);
+    const { data: saved } = await update.json();
+    assert.equal(saved.id, data.id);
+    assert.equal(saved.brideName, "Asha");
+    assert.equal(saved.groomName, "Ravi");
+    assert.equal(saved.weddingDate, "2029-01-01");
+    assert.equal(saved.timeZone, "UTC");
+    assert.deepEqual(saved.location, { city: "Mumbai", country: "India" });
+    assert.equal(saved.title, "Old title");
+    assert.equal(saved.website.slug, data.website.slug);
+    assert.doesNotMatch(JSON.stringify(saved), /tokenHash|createdByUserId|__v/);
+    const managerEdit = await editWedding(editRequest(managerToken, { title: "", description: "" }));
+    assert.equal(managerEdit.status, 200);
+    const current = (await (await getWedding(weddingRequest(admin))).json()).data;
+    assert.deepEqual(current, { ...saved, title: "", description: "" });
+    const record = await Wedding.findById(data.id).select("+gallery.tokenHash").orFail();
+    assert.equal(record.gallery!.tokenHash, original.gallery!.tokenHash);
+    assert.equal(record.createdByUserId.toString(), original.createdByUserId.toString());
+    assert.equal(await Wedding.countDocuments(), count);
+    assert.equal(await WeddingMembership.countDocuments({ weddingId: data.id }), 2);
+    await WeddingMembership.deleteOne({ _id: membership.id });
+    assert.equal((await editWedding(editRequest(managerToken, { title: "No access" }))).status, 403);
+    await Wedding.updateOne({ _id: data.id }, { deletedAt: new Date() });
+    assert.equal((await editWedding(editRequest(admin, { title: "Deleted" }))).status, 404);
+  });
+
+  await t.test("version checks isolate weddings and allow just one winner for concurrent edits", async () => {
+    const a = (await register("first-edit@example.com")).cookies.get(SESSION_COOKIE)!.value;
+    const b = (await register("second-edit@example.com")).cookies.get(SESSION_COOKIE)!.value;
+    for (const token of [a, b]) {
+      assert.equal((await createWedding(weddingRequest(token, weddingDetails))).status, 201);
+    }
+    const version = (await getWedding(weddingRequest(a))).headers.get("X-Wedding-Version")!;
+    assert.equal((await editWedding(editRequest(b, { title: "Foreign" }, version))).status, 409);
+    const responses = await Promise.all(["First", "Second"].map((title) =>
+      editWedding(editRequest(a, { title }, version))));
+    const [saved, stale] = responses.sort((x, y) => x.status - y.status);
+    assert.equal(saved.status, 200);
+    assert.notEqual(saved.headers.get("X-Wedding-Version"), version);
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).error.code, "CONFLICT");
+    assert.deepEqual(await (await getWedding(weddingRequest(a))).json(), await saved.json());
+    assert.equal((await (await getWedding(weddingRequest(b))).json()).data.title, undefined);
   });
 
   await t.test("a failed Admin insert leaves no inaccessible wedding and the user can retry", async (t) => {

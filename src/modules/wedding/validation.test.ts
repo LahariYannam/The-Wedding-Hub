@@ -1,11 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fieldErrors, weddingSchema } from "./validation";
+import { fieldErrors, weddingPatchSchema, weddingSchema } from "./validation";
 
 const details = {
   brideName: "  రాధ  ", groomName: " Jay ", weddingDate: "2028-02-29",
   location: { city: " Hyderabad " }, timeZone: "Asia/Kolkata",
 };
+
+test("wedding edits allow a subset of fields, trimming names and clearing optional text", () => {
+  assert.deepEqual(weddingPatchSchema.parse({ title: "  ", description: "", groomName: " Jay " }),
+    { title: "", description: "", groomName: "Jay" });
+  assert.deepEqual(weddingPatchSchema.parse({ location: { city: " Pune " } }), { location: { city: "Pune" } });
+  assert.deepEqual(weddingPatchSchema.parse({ timeZone: "UTC" }), { timeZone: "UTC" });
+});
+
+test("wedding edits reject empty, invalid and protected fields", () => {
+  for (const patch of [
+    {}, null, [], { location: {} }, { location: { city: " " } }, { brideName: "" },
+    { description: null }, { weddingDate: "2027-02-29" }, { timeZone: "unknown" },
+    { location: { city: "Pune", id: "other" } }, { title: "x".repeat(251) },
+    { role: "ADMIN" }, { weddingId: "other" }, { __v: 1 }, { gallery: { isEnabled: true } },
+    { website: { slug: "new" } }, { title: "OK", createdByUserId: "other" },
+  ]) assert.equal(weddingPatchSchema.safeParse(patch).success, false);
+});
 
 test("wedding creation accepts a date-only value and trims multilingual names and locations", () => {
   const saved = weddingSchema.parse(details);

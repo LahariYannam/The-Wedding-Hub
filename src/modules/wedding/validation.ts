@@ -38,6 +38,13 @@ export const weddingSchema = detailsSchema.extend({
 
 export type WeddingInput = z.infer<typeof weddingSchema>;
 
+export const weddingPatchSchema = weddingSchema.partial().extend({
+  location: detailsSchema.shape.location.partial()
+    .refine((location) => Object.keys(location).length > 0, "Enter a location change.").optional(),
+}).refine((patch) => Object.keys(patch).length > 0, "Change at least one detail.");
+
+export type WeddingPatch = z.infer<typeof weddingPatchSchema>;
+
 export function fieldErrors(error: z.ZodError) {
   const errors: Record<string, string> = {};
   for (const issue of error.issues) {

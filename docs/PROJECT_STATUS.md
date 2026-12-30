@@ -1,10 +1,10 @@
 # The Wedding Hub project status
 
-Last updated 2026-12-29 · Branch `dev` · Phase 1 — Foundation
+Last updated 2026-12-30 · Branch `dev` · Phase 1 — Foundation
 
-Feature 03 is complete. Users create their wedding at `/account` and see
-their saved details when they return. Next, plan Feature 04, the wedding
-dashboard, using the signed-in member’s wedding data.
+Features 03 and 03.1 are complete. Members can create a wedding and edit
+saved details at `/account`. Next, plan Feature 04, the wedding dashboard,
+using the signed-in member’s wedding data.
 
 ## Feature tracker
 
@@ -14,6 +14,7 @@ dashboard, using the signed-in member’s wedding data.
 | 01 | Public homepage | Complete | Responsive homepage at `/` with interactive samples (`af59f5a`) |
 | 02 | Authentication | Complete | Chrome and Atlas account checks passed. Real email recovery verified on an isolated test account |
 | 03 | Wedding onboarding | Complete | Two-step setup, preview, wedding creation and first Admin membership |
+| 03.1 | Edit wedding details | Complete | Prefilled editor, live preview, save, discard and conflict handling |
 | 04 | Wedding dashboard | Planned | Show the signed-in team's wedding data |
 | 05 | Wedding members | Planned | Invite the planning team and manage roles |
 | 06 | Events | Planned | Manage the wedding schedule and venues |
@@ -55,8 +56,14 @@ livestreams, galleries and production readiness.
   draft to a different account after a browser session change.
 - `POST /api/wedding` creates one wedding and its Admin membership together.
   `GET /api/wedding` returns the signed-in member's wedding. Returning
-  members see the saved details. Cover uploads, editing, invitations and
-  the planning dashboard remain future work.
+  members see the saved details.
+- Admins and Managers can [edit wedding details](../README.md#edit-wedding-details)
+  on `/account`. The form sends only changed fields to `PATCH /api/wedding`.
+  Names, date, location, time zone, title and description are editable.
+  The wedding ID, website address, gallery link and membership stay intact.
+  Other tabs refresh after a save. An open editor keeps its draft and
+  prevents a stale save. Cover uploads, invitations and the planning
+  dashboard remain future work.
 - Shared Zod schemas cover sign-up, login and password recovery. New passwords
   allow 15–128 Unicode characters including spaces. Email comparisons ignore
   surrounding whitespace and case while preserving the original spelling.
@@ -67,6 +74,14 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
+- On December 30, lint, type checking, the production build, 30 unit
+  tests, 20 database checks and nine Chrome scenarios passed. The editing
+  checks used a disposable MongoDB replica set. They covered both roles,
+  revoked membership, protected fields, isolation, simultaneous updates,
+  keyboard focus, discard confirmation, validation, interrupted saves,
+  retries, two tabs, refresh and clearing optional fields.
+  The editor fit seven widths from 320px to 1366px. Physical devices,
+  Safari, Firefox and editing on Atlas remain unverified.
 - On December 29, Chrome and development Atlas verified sign-up, both
   onboarding steps, the saved wedding and Admin membership, a second tab,
   reload, sign-out and returning sign-in. The temporary account, wedding,

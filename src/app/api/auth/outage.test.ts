@@ -3,7 +3,7 @@ import { test } from "node:test";
 import mongoose from "mongoose";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/modules/auth/session";
-import { GET as readWedding, POST as createWedding } from "../wedding/route";
+import { GET as readWedding, PATCH as editWedding, POST as createWedding } from "../wedding/route";
 import { POST as forgot } from "./forgot-password/route";
 import { POST as login } from "./login/route";
 import { POST as logout } from "./logout/route";
@@ -34,12 +34,13 @@ test("auth and wedding endpoints report database outages without changing the se
     ["auth/forgot-password", forgot, { email }],
     ["auth/reset-password", reset, { password, token: "t".repeat(43) }],
     ["wedding", createWedding, {}],
+    ["wedding", editWedding, { title: "Our day" }],
     ["wedding", readWedding, undefined],
   ] as const;
 
   for (const [path, handler, body] of routes) {
     const request = new NextRequest(`${origin}/api/${path}`, {
-      method: handler === me || handler === readWedding ? "GET" : "POST",
+      method: handler === me || handler === readWedding ? "GET" : handler === editWedding ? "PATCH" : "POST",
       headers: {
         Host: new URL(origin).host, Origin: origin, "Content-Type": "application/json",
         Cookie: `${SESSION_COOKIE}=${"s".repeat(43)}`,

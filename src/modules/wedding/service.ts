@@ -5,7 +5,7 @@ import { mongo, Types } from "mongoose";
 import { authDigest } from "@/modules/auth/session";
 import { connectMongoDB } from "@/server/db/mongodb";
 import { Wedding, WeddingMembership } from "./models";
-import type { WeddingInput } from "./validation";
+import type { WeddingInput, WeddingPatch } from "./validation";
 
 function baseSlug({ brideName, groomName, weddingDate }: WeddingInput) {
   const names = [brideName, groomName].join("-").normalize("NFKD").toLowerCase()
@@ -47,17 +47,54 @@ export async function createWedding(userId: string, input: WeddingInput) {
   }
 }
 
-export async function weddingFor(userId: string) {
+const visibleFields = "brideName groomName title description weddingDate timeZone location website " +
+  "gallery.isEnabled gallery.guestUploadsEnabled livestream __v";
+
+async function memberWedding(userId: string) {
   await connectMongoDB();
   const member = await WeddingMembership.findOne({ userId }).select("weddingId role").lean();
   if (!member) return null;
 
   const wedding = await Wedding.findOne({ _id: member.weddingId, deletedAt: null })
-    .select("brideName groomName title description weddingDate timeZone location website gallery.isEnabled gallery.guestUploadsEnabled livestream")
+    .select(visibleFields)
     .lean();
+  return { member, wedding };
+}
+
+export async function weddingFor(userId: string) {
+  const current = await memberWedding(userId);
+  if (!current) return null;
+  const { member, wedding } = current;
   // A broken reference is not permission to create another wedding.
   if (!wedding) throw new Error("Wedding membership is unavailable.");
 
-  const { _id, ...details } = wedding;
-  return { role: member.role, wedding: { id: _id.toString(), ...details } };
+  const { _id, __v, ...details } = wedding;
+  return { role: member.role, version: `${_id}:${__v ?? 0}`, wedding: { id: _id.toString(), ...details } };
+}
+
+export async function updateWedding(userId: string, patch: WeddingPatch, expectedVersion: string | null) {
+  const current = await memberWedding(userId);
+  if (!current || !["ADMIN", "MANAGER"].includes(current.member.role)) return "forbidden";
+  const { wedding } = current;
+  if (!wedding) return "missing";
+
+  // Only the membership determines the target. The editor's version can veto a stale save.
+  const version = wedding.__v ?? 0;
+  if (expectedVersion !== null && expectedVersion !== `${wedding._id}:${version}`) return "conflict";
+
+  const { location, ...fields } = patch;
+  const changes: Record<string, string | number> = { ...fields };
+  for (const [key, value] of Object.entries(location ?? {})) {
+    changes["location." + key] = value;
+  }
+
+  // Check the revision again in the write so simultaneous saves cannot overwrite one another.
+  const saved = await Wedding.findOneAndUpdate(
+    { _id: current.member.weddingId, deletedAt: null, __v: version === 0 ? { $in: [0, null] } : version },
+    { $set: changes, $inc: { __v: 1 } },
+    { returnDocument: "after", runValidators: true },
+  ).select(visibleFields).lean();
+  if (!saved) return "conflict";
+  const { _id, __v, ...details } = saved;
+  return { version: `${_id}:${__v}`, wedding: { id: _id.toString(), ...details } };
 }

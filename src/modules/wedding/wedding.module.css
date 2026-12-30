@@ -57,6 +57,48 @@
 
 .desktopArt { display: none; }
 
+.editor {
+  width: min(94vw, 66rem);
+  max-width: 100%;
+  max-height: 94dvh;
+  margin: auto;
+  border-radius: 1.5rem;
+  background: var(--color-ivory);
+  color: var(--color-plum);
+  box-shadow: 0 1.5rem 6rem #3a20382b;
+  overscroll-behavior: contain;
+}
+
+.editor::backdrop { background: #32152880; }
+:global(html):has(.editor[open]) { overflow: hidden; }
+
+.editBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  padding: clamp(1.1rem, 4vw, 2.75rem);
+  overflow-y: auto;
+  scroll-padding-block: 1rem;
+}
+
+.editBody .field :is(input, textarea, select) {
+  min-height: 2.875rem;
+  padding-block: .6rem;
+}
+
+.editBody .preview { align-self: center; }
+
+@media (min-width: 900px) {
+  .editBody {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    column-gap: clamp(2.5rem, 5vw, 4.5rem);
+  }
+}
+
+@media (max-width: 639px) {
+  .editor { width: 100%; max-height: 100dvh; border-radius: 0; }
+}
+
 .preview {
   position: relative;
   isolation: isolate;

@@ -125,6 +125,25 @@ always takes the wedding owner from the authenticated session.
 If a save takes over 30 seconds, the form keeps the draft and offers a retry.
 A retry after a successful save displays the existing wedding.
 
+## Edit wedding details
+
+On `/account`, choose **Edit wedding details** as an Admin or Manager.
+The form opens with the saved names, date, time zone, location, title and
+description. A suggested title follows name changes. A custom title stays
+as entered. Clear the title to show the couple’s names on the preview.
+
+Choose **Save changes** to update the current wedding. **Cancel** or
+Escape asks before discarding unsaved changes. If another tab saves first,
+copy any text you want to keep, close the draft and reopen the editor to
+review the current details. The old draft cannot overwrite the new save.
+
+`PATCH /api/wedding` accepts a nonempty subset of editable fields.
+The server resolves the wedding through the signed-in user’s membership.
+The editor sends `X-Expected-User-Id` and the `X-Wedding-Version` returned
+by the account page or `GET /api/wedding`. A stale version returns HTTP 409
+(`CONFLICT`). A successful edit keeps the wedding ID, website address,
+gallery link and memberships intact.
+
 ## Set up password recovery
 
 Keep the database and authentication settings in `.env.local`. Add the three
@@ -207,8 +226,8 @@ npm.cmd run test:onboarding
 This requires Google Chrome and uses the same cached MongoDB binary as
 `test:db`. The test starts the production build on the local port with a
 disposable database, a fresh authentication key and isolated browser profiles.
-It checks both form steps, keyboard navigation, validation, retry after a
-failed or interrupted save, account changes, two tabs and returning sign-in.
+It checks setup and editing, keyboard navigation, validation, retry after a
+failed or interrupted save, account changes, conflicts across tabs and returning sign-in.
 If the port is in use the test stops before submitting any forms.
 
 Check the homepage at desktop and phone widths. At 320px wide, increase the

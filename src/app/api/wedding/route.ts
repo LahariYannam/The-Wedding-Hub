@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { databaseUnavailable } from "@/modules/auth/responses";
 import { SESSION_COOKIE, sessionUser } from "@/modules/auth/session";
-import { createWedding, weddingFor } from "@/modules/wedding/service";
-import { fieldErrors, weddingSchema } from "@/modules/wedding/validation";
+import { createWedding, updateWedding, weddingFor } from "@/modules/wedding/service";
+import { fieldErrors, weddingPatchSchema, weddingSchema } from "@/modules/wedding/validation";
 import { apiError, isSameOrigin, readJson } from "@/server/http";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -18,18 +18,23 @@ function failed(error: unknown) {
   return apiError(500, "INTERNAL_ERROR", "We couldn’t access your wedding. Please try again.");
 }
 
+async function authorizeWrite(request: NextRequest) {
+  if (!isSameOrigin(request)) return apiError(403, "FORBIDDEN", "Save your wedding from The Wedding Hub.");
+  const user = await sessionUser(request.cookies.get(SESSION_COOKIE)?.value);
+  if (!user) return signedOut();
+
+  // A stale tab may still hold a draft for the previous signed-in user.
+  const expectedUser = request.headers.get("X-Expected-User-Id");
+  if (expectedUser !== null && expectedUser !== user.id) {
+    return apiError(409, "ACCOUNT_CHANGED", "The signed-in account changed. Reload your wedding details.");
+  }
+  return user;
+}
+
 export async function POST(request: NextRequest) {
   try {
-    if (!isSameOrigin(request)) return apiError(403, "FORBIDDEN", "Create your wedding from The Wedding Hub.");
-    const user = await sessionUser(request.cookies.get(SESSION_COOKIE)?.value);
-    if (!user) return signedOut();
-
-    // A stale tab may still hold a draft for the previous signed-in user.
-    // This header can only reject a save. Ownership always comes from the session.
-    const expectedUser = request.headers.get("X-Expected-User-Id");
-    if (expectedUser !== null && expectedUser !== user.id) {
-      return apiError(409, "ACCOUNT_CHANGED", "The signed-in account changed. Reload your wedding details.");
-    }
+    const user = await authorizeWrite(request);
+    if (user instanceof Response) return user;
 
     const result = weddingSchema.safeParse(await readJson(request, 16_384));
     if (!result.success) {
@@ -49,7 +54,32 @@ export async function GET(request: NextRequest) {
     if (!user) return signedOut();
     const current = await weddingFor(user.id);
     if (!current) return apiError(404, "NOT_FOUND", "You haven’t created a wedding yet.");
-    return NextResponse.json({ data: current.wedding }, { headers });
+    return detailsResponse(current);
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+function detailsResponse(current: { wedding: object; version: string }) {
+  return NextResponse.json({ data: current.wedding }, {
+    headers: { ...headers, "X-Wedding-Version": current.version },
+  });
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const user = await authorizeWrite(request);
+    if (user instanceof Response) return user;
+
+    const result = weddingPatchSchema.safeParse(await readJson(request, 16_384));
+    if (!result.success) {
+      return apiError(400, "VALIDATION_ERROR", "Invalid request data", fieldErrors(result.error));
+    }
+    const saved = await updateWedding(user.id, result.data, request.headers.get("X-Wedding-Version"));
+    if (saved === "forbidden") return apiError(403, "FORBIDDEN", "Only wedding members can edit details.");
+    if (saved === "missing") return apiError(404, "NOT_FOUND", "This wedding is unavailable.");
+    if (saved === "conflict") return apiError(409, "CONFLICT", "Wedding details have changed. Review the latest details.");
+    return detailsResponse(saved);
   } catch (error) {
     return failed(error);
   }

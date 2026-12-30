@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/modules/auth/current-user";
 import { SignOut } from "@/modules/auth/sign-out";
 import { Arrow, Brand } from "@/modules/homepage/brand";
+import { EditWedding } from "@/modules/wedding/edit-wedding";
 import { Onboarding } from "@/modules/wedding/onboarding";
 import { WeddingPreview } from "@/modules/wedding/preview";
 import { weddingFor } from "@/modules/wedding/service";
@@ -57,7 +58,16 @@ export default async function AccountPage() {
                   <dd className="whitespace-pre-wrap">{wedding.description}</dd>
                 </div>}
               </dl>
-              <Link href="/#sample" className="primary-action">Explore the sample plan <Arrow /></Link>
+              <EditWedding key={user.id + wedding.id} userId={user.id} version={current.version} zones={zones}
+                details={{
+                  brideName: wedding.brideName, groomName: wedding.groomName, weddingDate: wedding.weddingDate,
+                  city: wedding.location?.city ?? "", timeZone: wedding.timeZone,
+                  title: wedding.title ?? "", description: wedding.description ?? "",
+                }}
+              />
+              <Link href="/#sample" className="inline-flex min-h-11 items-center gap-2 font-semibold text-berry hover:underline">
+                Explore the sample plan <Arrow />
+              </Link>
             </div>
             <WeddingPreview
               brideName={wedding.brideName} groomName={wedding.groomName}
