@@ -74,6 +74,12 @@ livestreams, galleries and production readiness.
 
 ## Verification and open items
 
+- On December 30, the local app opened the sign-in page, but the
+  development Atlas ping failed twice. The retry reported a TLS alert
+  before authentication. The cause is unconfirmed. Check the cluster and
+  current IP access in Atlas, then rerun `npm.cmd run db:check` before
+  trying the editor with an existing account. See the
+  [development database checks](../README.md#connect-a-development-database).
 - On December 30, lint, type checking, the production build, 30 unit
   tests, 20 database checks and nine Chrome scenarios passed. The editing
   checks used a disposable MongoDB replica set. They covered both roles,
